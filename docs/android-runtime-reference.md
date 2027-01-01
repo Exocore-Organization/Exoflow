@@ -1,0 +1,32 @@
+# Android runtime reference review
+
+The independent checkout at `../references/cl0udly-mobile` is pinned for this review to [mistqkw/cl0udly-mobile commit 296e4604c1b9218ddf45cb273cb76a7770a300d4](https://github.com/mistqkw/cl0udly-mobile/tree/296e4604c1b9218ddf45cb273cb76a7770a300d4). The checkout is outside the product. Its `LICENSE` and `NOTICE` describe GPL-3.0-or-later, a limited section 7 permission concerning Google services and ML Kit, and separate branding rights. ExoFlow imports no code, runtime images, build scripts, artwork or dependencies from this reference.
+
+## Current implementation
+
+The local `~/Downloads/cl0udly-mobile-main` source was also inspected, especially the Ubuntu setup, PRoot launch, permissions and service lifecycle. The pinned Git revision above identifies the independent reference checkout. The downloaded archive has no Git metadata.
+
+ExoFlow now stages Ubuntu Base 24.04.5 ARM64 and a GNU build of its own TUI. Android installs native files from the APK. The GUI supervises PRoot and sends local requests through the authenticated Rust transport. See [setup and platform limits](new/ANDROID_NATIVE.md). This supersedes the original in-process decision recorded below.
+
+## Findings and earlier design decisions
+
+Paths below are relative to `app/src/main/java/app/ocmobile/` unless specified.
+
+| Area | What the reference does | ExoFlow decision |
+| --- | --- | --- |
+| Architecture | `runtime/RuntimePaths.kt` checks for a 64-bit ABI and an extracted native PRoot library. The local runtime uses arm64 loaders and libtalloc. The armv7 build supports remote use. | Build an Android Rust shared library per ABI. Distribution and compatibility checks happen before launch. |
+| Bootstrap | `RuntimeController.kt` provisions Ubuntu Base 24.04.5 and OpenCode 1.19.6 into a private root filesystem. It checks `/etc/os-release` and `.oc-configured`, configures DNS, mirrors and CA certificates, then runs version checks. `ProotCommand.kt` constructs bind mounts and a guest environment. | Ship the same Rust agent as desktop in the installed APK. The app creates its workspace and records local runtime metadata on launch. No guest filesystem or external interpreter is required. |
+| Downloads | `Downloader.kt` uses a partial file, HTTP Range, progress, retries, digest checks and final rename. `TarExtractor.kt` handles archive metadata, path traversal and links. | No runtime archives are downloaded. OS installation selects and verifies the packaged code. Official updates need independent signature, package identity and digest checks. |
+| Recovery | `RuntimeState.kt` distinguishes installation, failure, startup, stopped, running and crash. The controller monitors health, activity and port state. `Medic.kt` handles quarantine and restoring known good settings. `StorageCheck` offers cleanup. | Inspect actual app storage and connectivity. Recreate stale version metadata. Workspace contents remain independent of service startup and runtime metadata. |
+| Service | `ServerService.kt` promotes the service to foreground, follows state changes, and optionally holds a partial wake lock. It supports sticky restarts except after explicit stop. Swipe behavior can wait for an idle interval. | Show the foreground notification during a user-initiated task. Use non-sticky shutdown and a Stop action. Avoid boot listeners and wake locks. |
+| Connection | `data/Devices.kt` and `data/ConnectLink.kt` separate local from external hosts. Link or QR data can include a server URL, name, password and session. UI confirms, probes and saves profiles. | Keep connection consent separate from tool access. Never use a plaintext credential-bearing URL as an automatic pairing mechanism. |
+| Updates | `data/Updater.kt` checks GitHub releases with an Atom fallback, checks APK size and uses PackageInstaller. `runtime/OcUpdater.kt` separately checks the OpenCode digest. | Update one package. Require a compatible signed artifact and platform user confirmation. A size check alone cannot establish provenance. |
+| Release | `.github/workflows/release.yml` accepts version tags or manual runs, uses JDK 21 and signing secrets, and uploads arm64 and remote-only armv7 packages, including ZIP delivery for legacy clients. | Keep debug and official signing separate. No release publication is part of this review. |
+
+## Android constraints
+
+The reference `app/build.gradle.kts` sets compile SDK 37, minimum 26 and target 28 to preserve legacy execution from app data. Android [restricts `execve()` from writable app home for apps targeting API 29 and later](https://developer.android.com/about/versions/10/behavior-changes-10#execute-permission). ExoFlow targets API 36. It loads the installed Rust library through NativeActivity and disables local shell, process jobs and stdio MCP on Android. Built-in Rust file operations and search can run inside the application sandbox. See the [published target API requirements](https://developer.android.com/google/play/requirements/target-sdk) before submission. A target SDK value does not guarantee store approval.
+
+The reference requests a broad set of permissions covering storage, boot, battery, notifications, foreground work, audio and installation. ExoFlow stores data in app-private files. It starts foreground work from the visible activity within the [foreground service start restrictions](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start). Its proposed `specialUse` type has a permission and subtype explanation. [Google requires review of this declaration](https://developer.android.com/develop/background-work/services/fgs/service-types#special-use) before Play distribution. No approval is implied. Android 13 introduced the [notification permission](https://developer.android.com/develop/ui/views/notifications/notification-permission). ExoFlow requires visible notifications for its background service even where the OS would permit a service without them.
+
+The install path uses [PackageInstaller session parameters](https://developer.android.com/reference/android/content/pm/PackageInstaller.SessionParams) and handles pending user confirmation. No runtime binary is loaded directly from downloaded data. Arm64 packaging checks [16 KiB page compatibility](https://developer.android.com/guide/practices/page-sizes) for ELF load segments and ZIP alignment. Actual hardware and store distribution still need verification.

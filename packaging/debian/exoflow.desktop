@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ExoFlow Agent
+GenericName=AI coding agent
+Comment=Work on local projects with the ExoFlow agent
+Exec=/usr/bin/exoflow-app
+Icon=exoflow
+Terminal=false
+Categories=Development;
+StartupWMClass=exoflow

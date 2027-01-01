@@ -1,0 +1,39 @@
+[package]
+name = "exoflow-sdk"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+authors = ["Exocore Team"]
+license = "MIT"
+description = "Rust SDK for ExoFlow - providers, tools, MCP, sessions, and terminal helpers"
+repository = "https://github.com/Exocore-Organization/Exoflow"
+
+[dependencies]
+async-stream = "0.3.6"
+aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-sys"] }
+zeroize = "1.9"
+base64 = "0.23.1"
+futures-core = "0.3"
+futures-util = "0.3"
+ignore = "0.4.34"
+regex = "1.13.2"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "stream", "rustls"] }
+rmcp = { version = "3.12.1", default-features = false, features = ["client", "transport-child-process"] }
+serde = { version = "1.0.220", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11.3"
+tokio = { version = "1.54.1", default-features = false, features = ["io-util", "macros", "process", "rt-multi-thread", "sync", "time"] }
+tokio-util = { version = "0.7.20", default-features = false, features = ["rt"] }
+unicode-width = "0.2.2"
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.32", features = ["signal","process","fs","user"] }
+
+[dev-dependencies]
+http = "1"
+
+[features]
+android-native = []
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }

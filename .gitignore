@@ -1,7 +1,28 @@
-target/
-.env*
-*.key
-*.pem
-*.jks
-*.keystore
-provider.json
+/target/
+/.exocode/
+/docs/*
+!/docs/android-runtime-reference.md
+!/docs/new/
+!/docs/new/**
+**/*.rs.bk
+# Private provider bundles and the pre-migration copies kept on the developer machine
+/exoflow-tui/crates/exoflow-sdk/models/free/
+/exoflow-tui/crates/exoflow-sdk/resources/apis.json
+/exoflow-tui/crates/exoflow-sdk/prompts/chatgpt-free-routing.txt
+
+# Local provider storage if the repository is used as a profile root
+/exocore/exFlow/
+/exocore/exoflow/
+/credentials.key
+/credentials.json
+/providers.json
+/exollmai-servers.json
+/.exoflow-credentials.lock
+
+**/target/
+
+**/zen.rs
+**/zen_pty.py
+**/zen/
+**/provider.json
+**/.env*

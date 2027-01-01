@@ -1,0 +1,10 @@
+# Keep GitHub language statistics focused on the Rust source.
+crates/exoflow-sdk/fixtures/** linguist-vendored
+crates/exoflow-sdk/prompts/** linguist-vendored
+crates/exoflow-sdk/resources/** linguist-vendored
+Cargo.lock linguist-vendored
+*.toml linguist-vendored
+*.md linguist-documentation
+LICENSE linguist-documentation
+.gitignore linguist-documentation
+.gitattributes linguist-documentation
