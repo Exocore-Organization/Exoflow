@@ -1,0 +1,33 @@
+[package]
+name = "exoflow-updater"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT"
+repository = "https://github.com/Exocore-Organization/Exoflow"
+description = "Signed native ExoFlow release updates and offline delta tooling"
+
+[dependencies]
+aws-lc-rs = { optional = true, version = "1.19.0", default-features = false, features = ["aws-lc-sys"] }
+reqwest = { optional = true, version = "0.13.5", default-features = false, features = ["rustls"] }
+ring = { version = "0.17", optional = true }
+reqwest-client = { package = "reqwest", version = "0.12.28", optional = true, default-features = false, features = ["rustls-tls-webpki-roots"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+semver = "1"
+sha2 = "0.11.3"
+hex = "0.4.3"
+tempfile = "3"
+tokio = { version = "1", features = ["rt","time","net","macros"] }
+zeroize = "1"
+
+[features]
+default = ["terminal"]
+terminal = ["dep:aws-lc-rs", "dep:reqwest"]
+native-client = ["dep:ring", "dep:reqwest-client"]
+release-tools = ["terminal"]
+
+[[bin]]
+name = "exoflow-release"
+path = "src/release.rs"
+required-features = ["release-tools"]

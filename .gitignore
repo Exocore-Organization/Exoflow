@@ -1,0 +1,7 @@
+target/
+.env*
+*.key
+*.pem
+*.jks
+*.keystore
+provider.json
