@@ -275,6 +275,41 @@ pub(crate) async fn fetch(
 mod tests {
     use super::*;
     #[test]
+    fn android_build_suffix_does_not_advance_the_stable_version() {
+        let releases =
+            |tag| serde_json::json!({"tag_name":tag,"draft":false,"prerelease":false,"assets":[]});
+        let mut entries = vec![releases("v0.1.0"), releases("v0.1.0-android.4021")];
+        let stable = |items: &[serde_json::Value]| {
+            newest(&serde_json::to_vec(items).unwrap(), false)
+                .unwrap()
+                .unwrap()
+                .0
+        };
+        let installed = version("0.1.0").unwrap();
+        assert_eq!(stable(&entries), installed);
+        entries.push(releases("v0.1.1"));
+        assert!(stable(&entries) > installed);
+        assert_eq!(stable(&entries), version("0.1.1").unwrap());
+    }
+
+    #[tokio::test]
+    #[ignore = "published Android release and EXOFLOW_RELEASE_PUBLIC_KEY required"]
+    async fn live_android_update_for_previous_version() {
+        let dir = tempfile::tempdir().unwrap();
+        let client = client().unwrap();
+        let (v, release) = query(&client, dir.path(), false).await.unwrap().unwrap();
+        let target = Target::new("android", "aarch64", "apk", "app").unwrap();
+        let installed = version(&std::env::var("EXOFLOW_TEST_PREVIOUS").unwrap()).unwrap();
+        assert_eq!(v.to_string(), env!("CARGO_PKG_VERSION"));
+        let bytes = manifest(&client, &release, &target, &v).await.unwrap();
+        let key = crate::PUBLIC_KEY.unwrap();
+        let m = Manifest::from_release(&bytes, &target, &v, &installed, key).unwrap();
+        release.check_assets(&m).unwrap();
+        assert!(Manifest::from_release(&bytes, &target, &v, &v, key).is_err());
+        println!("Verified Android update {installed} → {v}");
+    }
+
+    #[test]
     fn filters_channel_drafts_and_non_semver() {
         let row =
             |v: &str, d, p| serde_json::json!({"tag_name":v,"draft":d,"prerelease":p,"assets":[]});

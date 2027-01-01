@@ -24,12 +24,22 @@ if [[ $mode == release && $step == package ]]; then
     echo 'Release packaging requires a fresh Cargo build.' >&2; exit 2
 fi
 version=$(awk -F'"' '/^version = "/ {print $2; exit}' Cargo.toml)
-code=${EXOFLOW_ANDROID_VERSION_CODE:-4003}
-if [[ -z $version || ! $code =~ ^[1-9][0-9]{0,9}$ ]] || (( code < 4003 || code > 2100000000 )); then
-    echo 'Expected a Cargo version and an Android version code in 4003..2100000000.' >&2; exit 2
+manifest=packaging/android/AndroidManifest.xml
+base_code=$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' "$manifest")
+code=${EXOFLOW_ANDROID_VERSION_CODE:-$base_code}
+if [[ ! $code =~ ^[1-9][0-9]{0,9}$ ]] || (( code < base_code || code > 2100000000 )); then
+    echo "Android version code must be at least $base_code and at most 2100000000." >&2; exit 2
 fi
-if [[ $mode == release && $version != 0.1.0 && $code == 4003 ]]; then
-    echo 'Set EXOFLOW_ANDROID_VERSION_CODE higher than the previous release.' >&2; exit 2
+if [[ $mode == release ]]; then
+    grep -Fq "android:versionName=\"$version\"" "$manifest" || { echo "Manifest and app version mismatch" >&2; exit 2; }
+    for crate in ../exoflow-tui ../exoflow-tui/crates/exoflow-updater; do
+        grep -Fxq "version = \"$version\"" "$crate/Cargo.toml" || { echo "Version mismatch in $crate" >&2; exit 2; }
+    done
+    pin=$(<packaging/android/updates.pub)
+    if [[ ! $pin =~ ^[0-9a-f]{64}$ || ${EXOFLOW_RELEASE_PUBLIC_KEY:-$pin} != "$pin" ]]; then
+        echo "Invalid Android update verification key" >&2; exit 2
+    fi
+    export EXOFLOW_RELEASE_PUBLIC_KEY="$pin"
 fi
 sdk=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}
 ndk=${ANDROID_NDK_HOME:-$sdk/ndk/28.2.13676358}
