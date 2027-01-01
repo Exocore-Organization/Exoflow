@@ -54,6 +54,16 @@ public final class MainActivity extends NativeActivity {
         getWindow().getDecorView().requestApplyInsets();
     }
 
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        // winit permits a single event loop per process. After NativeActivity
+        // tears it down, release only the dedicated UI process. The engine
+        // and installer callbacks live in other processes.
+        if (android.app.Application.getProcessName().equals(getPackageName() + ":ui")) {
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }
+    }
+
     @Override protected void onResume() {
         super.onResume();
         resumed = true;

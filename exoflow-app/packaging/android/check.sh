@@ -19,6 +19,7 @@ grep -F "package: name='$id'" "$scratch/badging"
 "$bt/aapt2" dump xmltree --file AndroidManifest.xml "$apk" > "$scratch/manifest"
 grep -E 'extractNativeLibs.*=true' "$scratch/manifest"
 grep -F 'dev.exocode.exocode_mobile.AgentService' "$scratch/manifest"
+grep -F ':ui' "$scratch/manifest"
 grep -F ':engine' "$scratch/manifest"
 if grep -Eiq 'com.termux|RUN_COMMAND' "$scratch/manifest"; then exit 1; fi
 grep -F "launchable-activity: name='dev.exocode.exocode_mobile.MainActivity'" "$scratch/badging"
@@ -29,6 +30,8 @@ python3 - "$apk" "$scratch/changed.apk" <<'PY'
 import pathlib, shutil, sys, zipfile
 apk, changed = map(pathlib.Path, sys.argv[1:])
 with zipfile.ZipFile(apk) as pkg:
+    if "res/mipmap-anydpi-v26/ic_launcher.xml" not in pkg.namelist():
+        raise SystemExit("Missing Android adaptive launcher icon")
     icon = pathlib.Path("packaging/android/res/mipmap-xxxhdpi/ic_launcher.png")
     if pkg.read("res/mipmap-xxxhdpi-v4/ic_launcher.png") != icon.read_bytes():
         raise SystemExit("Unexpected Android launcher artwork")
