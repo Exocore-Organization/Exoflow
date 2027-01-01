@@ -151,7 +151,7 @@ fn activity(state: &Value) -> &str {
     if let Some(group) = rows(state, "messages")
         .iter()
         .rev()
-        .find(|m| m["running"] == true)
+        .find(|m| m["running"] == true && m["role"] == "tool")
     {
         return if !status.is_empty() && status != "Waiting for model" {
             status
@@ -264,6 +264,97 @@ fn disclosure(
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
         .clicked()
 }
+fn thought(ui: &mut Ui, cache: &mut Heights, m: &Value, id: u64, c: Colors) {
+    let live = m["running"] == true;
+    let signaled = m["signaled"] == true;
+    let duration = match m["ms"].as_u64() {
+        None => String::new(),
+        Some(ms) if ms < 1000 => format!("{ms} ms"),
+        Some(ms) => format!("{:.1} s", ms as f64 / 1000.),
+    };
+    let title = if live {
+        "Thinking…".to_owned()
+    } else if duration.is_empty() {
+        "Thinking · interrupted".to_owned()
+    } else if signaled {
+        format!("Thought · {duration}")
+    } else {
+        format!("Thinking · {duration} response time")
+    };
+    let key = (id, None);
+    let mut open = cache.expanded.contains(&key);
+    let top = ui.cursor().top();
+    let x = ui.cursor().left() + 12.;
+    ui.indent("thought", |ui| {
+        if disclosure(ui, &title, open, live, m["outcome"] == "Request failed", c) {
+            open = !open;
+            if open {
+                cache.expanded.insert(key);
+            } else {
+                cache.expanded.remove(&key);
+            }
+        }
+        if open {
+            let summary = text(m, "text");
+            let more = (id, Some(0));
+            let full = cache.expanded.contains(&more);
+            let cut = summary.char_indices().nth(240).map(|(i, _)| i);
+            if !summary.is_empty() {
+                let visible = match cut {
+                    Some(i) if !full => format!("{}…", &summary[..i]),
+                    _ => summary.to_owned(),
+                };
+                ui.add(
+                    egui::Label::new(RichText::new(visible).color(c.muted))
+                        .wrap()
+                        .selectable(true),
+                );
+                if cut.is_some()
+                    && ui
+                        .link(if full { "Show less" } else { "Show all" })
+                        .clicked()
+                {
+                    if full {
+                        cache.expanded.remove(&more);
+                    } else {
+                        cache.expanded.insert(more);
+                    }
+                }
+            }
+            ui.label(
+                RichText::new(format!("{} · {}", text(m, "title"), text(m, "outcome")))
+                    .font(font(13.))
+                    .color(c.muted),
+            );
+            if !live && !duration.is_empty() {
+                let what = if signaled {
+                    "Model signaled thinking"
+                } else {
+                    "No separate reasoning signal"
+                };
+                ui.label(
+                    RichText::new(format!(
+                        "{what}. Time to first output includes network delay."
+                    ))
+                    .font(font(12.))
+                    .color(c.muted),
+                );
+            }
+        }
+    });
+    let painter = ui.painter();
+    let color = if live { c.accent } else { c.muted };
+    for i in -1..=1 {
+        painter.circle_filled(pos2(x + i as f32 * 5., top + 19.), 1.65, color);
+    }
+    if open {
+        painter.line_segment(
+            [pos2(x, top + 32.), pos2(x, ui.cursor().top() - 4.)],
+            (1., c.muted.gamma_multiply(0.35)),
+        );
+    }
+}
+
 fn tool(
     ui: &mut Ui,
     cache: &mut Heights,
@@ -364,10 +455,55 @@ pub(super) fn transcript(app: &mut Native, ui: &mut Ui, c: Colors) {
                 cache.expanded.retain(|(k, _)| ids.contains(k));
             }
             let origin = ui.cursor().top();
+            let mut group_end = 0;
+            let mut folded = false;
             for (idx, msg) in messages.iter().enumerate() {
                 let id = msg["id"].as_u64().unwrap_or(idx as u64);
                 let role = text(msg, "role");
                 if matches!(role, "info" | "error") {
+                    continue;
+                }
+                if idx >= group_end && role == "thinking" {
+                    let steps = &messages[idx..];
+                    let n = steps
+                        .iter()
+                        .take_while(|m| matches!(text(m, "role"), "thinking" | "tool"))
+                        .count();
+                    group_end = idx + n;
+                    folded = false;
+                    if n > 1 && steps[..n].iter().any(|m| m["role"] == "tool") {
+                        let steps = &steps[..n];
+                        let count: u64 = steps
+                            .iter()
+                            .filter(|m| m["role"] == "tool")
+                            .map(|m| m["count"].as_u64().unwrap_or(1))
+                            .sum();
+                        let failed = steps.iter().any(|m| {
+                            m["failed"] == true
+                                || m["failed"].as_u64().unwrap_or(0) > 0
+                                || m["outcome"] == "Request failed"
+                        });
+                        let live = steps.iter().any(|m| m["running"] == true);
+                        let key = (id, Some(u64::MAX));
+                        folded = cache.closed.contains(&key);
+                        let mut title = format!(
+                            "Thinking · {count} tool call{}",
+                            if count == 1 { "" } else { "s" }
+                        );
+                        if failed {
+                            title.push_str(" · failed");
+                        }
+                        if disclosure(ui, &title, !folded, live, failed, c) {
+                            folded = !folded;
+                            if folded {
+                                cache.closed.insert(key);
+                            } else {
+                                cache.closed.remove(&key);
+                            }
+                        }
+                    }
+                }
+                if idx < group_end && folded {
                     continue;
                 }
                 let revision = (
@@ -386,7 +522,9 @@ pub(super) fn transcript(app: &mut Native, ui: &mut Ui, c: Colors) {
                 }
                 ui.push_id((text(state, "session"), id), |ui| {
                     ui.spacing_mut().item_spacing.y = 5.;
-                    if role == "compact" {
+                    if role == "thinking" {
+                        thought(ui, cache, msg, id, c);
+                    } else if role == "compact" {
                         cards::report(ui, c, msg);
                     } else if role == "tool" {
                         tool(
@@ -476,7 +614,11 @@ pub(super) fn transcript(app: &mut Native, ui: &mut Ui, c: Colors) {
                         }
                     }
                 });
-                ui.add_space(if role == "tool" { 7. } else { 14. });
+                ui.add_space(if matches!(role, "thinking" | "tool") {
+                    5.
+                } else {
+                    14.
+                });
                 cache
                     .rows
                     .insert(id, (revision, ui.cursor().top() - origin - top));

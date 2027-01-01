@@ -207,7 +207,13 @@ fn transcript(a: &App) -> Vec<Value> {
         .rev()
         .take(MAX_VISIBLE_MESSAGES)
         .map(|msg| {
-            if let Some(report) = a.compactions.get(&msg.id) {
+            if let Some(phase) = &msg.phase {
+                let running = phase.elapsed.is_none() && a.is_loading;
+                json!({"id":msg.id, "role":"thinking", "running":running,
+                    "title":clean(&msg.label, 180), "text":clean(&msg.text, 4096),
+                    "signaled":phase.signaled, "outcome":if !running && phase.elapsed.is_none() { "Interrupted" } else { phase.outcome },
+                    "ms":phase.elapsed.or_else(|| running.then(|| phase.start.elapsed())).map(|d|d.as_millis() as u64)})
+            } else if let Some(report) = a.compactions.get(&msg.id) {
                 json!({
                     "id":msg.id, "role":"compact", "text":clean(&report.notes, 65536),
                     "previous":report.previous, "current":report.current, "estimated":true,
@@ -518,6 +524,29 @@ pub(super) fn build(a: &App, dialog_id: u64, directory: &Path) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn thinking_steps_are_display_only() {
+        use crate::terminal::ChatEvent;
+        let mut a = App::new("Test".into(), None, None, false, false);
+        a.is_loading = true;
+        let before = a.history.clone();
+        a.handle_chat_event(ChatEvent::ModelStart(std::time::Instant::now()));
+        assert_eq!(transcript(&a).last().unwrap()["running"], true);
+        a.handle_chat_event(ChatEvent::ModelEnd {
+            elapsed: std::time::Duration::from_millis(1250),
+            signaled: true,
+            summary: "Checked the clock.".into(),
+            outcome: "Response received",
+        });
+        let rows = transcript(&a);
+        let row = rows.last().unwrap();
+        assert_eq!(row["role"], "thinking");
+        assert_eq!(row["text"], "Checked the clock.");
+        assert_eq!(row["ms"], 1250);
+        assert_eq!(row["running"], false);
+        assert_eq!(a.history, before);
+    }
 
     #[test]
     fn attachment_stays_inside_workspace_and_supports_utf8_excerpts() {

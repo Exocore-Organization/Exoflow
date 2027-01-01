@@ -965,3 +965,34 @@ fn games_library_reopens_a_board_and_returns_to_the_drawer() {
     assert!(s.view.page == Page::Drawer);
     assert_eq!(s.view.text, "unsent");
 }
+
+#[test]
+fn thinking_timeline_is_local_and_keeps_expanded_steps() {
+    let mut s = Session::new();
+    s.state["messages"] = json!([
+        {"role":"user","id":1,"text":"Date?"},
+        {"role":"thinking","id":2,"running":true,"title":"Model","outcome":"Waiting for the model"},
+    ]);
+    s.shows("Thinking…");
+    s.tap("Thinking…");
+    s.shows("Waiting for the model");
+    s.state["messages"][1] = json!({"role":"thinking","id":2,"ms":3000,"signaled":true,"text":"Check local time.","outcome":"Requested tools","title":"Model"});
+    s.state["messages"].as_array_mut().unwrap().extend([
+        json!({"role":"tool","id":3,"title":"Ran date","text":"Saturday"}),
+        json!({"role":"thinking","id":4,"ms":405,"title":"Model","outcome":"Response received"}),
+        json!({"role":"assistant","id":5,"text":"Hi!"}),
+    ]);
+    s.shows("Check local time.");
+    s.tap("Thinking · 1 tool call");
+    assert!(
+        !s.render(vec![])
+            .1
+            .iter()
+            .any(|s| s.contains("Check local time."))
+    );
+    s.tap("Thinking · 1 tool call");
+    s.size = vec2(360., 800.);
+    s.shows("Check local time.");
+    s.shows("405 ms");
+    s.shows("Hi!");
+}

@@ -394,6 +394,7 @@ struct DisplayMessage {
     tool_command: Option<String>,
     tool_path: Option<String>,
     tool_language: Option<String>,
+    phase: Option<thinking::Phase>,
 }
 
 impl DisplayMessage {
@@ -408,6 +409,7 @@ impl DisplayMessage {
             tool_command: None,
             tool_path: None,
             tool_language: None,
+            phase: None,
         }
     }
 }
@@ -1372,6 +1374,34 @@ impl App {
                 }
             }
             ChatEvent::Changes(options) => self.changes(options),
+            ChatEvent::ModelStart(start) => {
+                let mut row =
+                    DisplayMessage::new(MessageRole::Info, self.model.clone(), String::new());
+                row.phase = Some(thinking::Phase {
+                    start,
+                    elapsed: None,
+                    signaled: false,
+                    outcome: "Waiting for the model",
+                });
+                self.push_message(row);
+            }
+            ChatEvent::ModelEnd {
+                elapsed,
+                signaled,
+                summary,
+                outcome,
+            } => {
+                if let Some(row) = self.messages.iter_mut().rev().find(|m| m.phase.is_some())
+                    && let Some(phase) = &mut row.phase
+                    && phase.elapsed.is_none()
+                {
+                    phase.elapsed = Some(elapsed);
+                    phase.signaled = signaled;
+                    phase.outcome = outcome;
+                    row.text = summary;
+                    row.revision += 1;
+                }
+            }
             ChatEvent::Status(status) => {
                 logger::log_line("status", &status);
                 self.status = status;
@@ -4793,6 +4823,7 @@ fn display_history_message(message: &Value) -> Option<DisplayMessage> {
         tool_command: None,
         tool_path: None,
         tool_language: None,
+        phase: None,
     })
 }
 

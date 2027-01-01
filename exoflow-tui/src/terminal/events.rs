@@ -23,6 +23,13 @@ pub enum ChatEvent {
     ExoLogin(exoflow_sdk::providers::exollmai::LoginRequest),
     ProviderChecked(Result<String, String>),
     Changes(Vec<String>),
+    ModelStart(std::time::Instant),
+    ModelEnd {
+        elapsed: std::time::Duration,
+        signaled: bool,
+        summary: String,
+        outcome: &'static str,
+    },
     Status(String),
     Info(String),
     Compacted(super::context::Report),

@@ -11,6 +11,15 @@ pub(super) fn mode(model: &str, protocol: Option<Protocol>, settings: &Value) ->
         .then(|| settings["thinking"][model].as_bool().unwrap_or(true))
 }
 
+// Display-only metadata. Never include this in provider history or checkpoints.
+#[derive(Debug, Clone)]
+pub(super) struct Phase {
+    pub start: std::time::Instant,
+    pub elapsed: Option<std::time::Duration>,
+    pub signaled: bool,
+    pub outcome: &'static str,
+}
+
 impl App {
     pub(super) fn thinking_command(&mut self, arg: &str) {
         if self.native_cards {

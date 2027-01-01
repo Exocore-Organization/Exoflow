@@ -145,6 +145,11 @@ fn guest_round_trip() {
                 .flatten()
                 .filter(|call| matches(call) && call["failed"] == false)
                 .count();
+            let tool = rows.iter().position(|m| m["role"] == "tool").unwrap();
+            let finished_phase =
+                |m: &Value| m["role"] == "thinking" && m["running"] == false && m["ms"].is_number();
+            assert!(rows[..tool].iter().any(finished_phase));
+            assert!(rows[tool + 1..].iter().any(finished_phase));
             assert_eq!(read_count, 1, "Expected exactly one verified tool result");
             assert!(
                 rows.iter()

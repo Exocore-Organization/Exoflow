@@ -4004,6 +4004,7 @@ mod tests {
             tool_command: None,
             tool_path: None,
             tool_language: None,
+            phase: None,
         };
         let collapsed = boxed_tool_panel_lines(
             &message.text,
@@ -4060,6 +4061,7 @@ mod tests {
             tool_command: None,
             tool_path: Some("src/main.rs".into()),
             tool_language: None,
+            phase: None,
         };
         let raw = message_lines(&message, test_theme(), false, 60);
         for line in &raw {
@@ -4151,6 +4153,7 @@ mod tests {
             tool_command: None,
             tool_path: None,
             tool_language: None,
+            phase: None,
         };
         let short_rows = build_message_rows(&short, theme, false, 40);
         assert_eq!(short_rows.len(), 3); // top pad + "hi" + bottom pad
@@ -4195,6 +4198,7 @@ mod tests {
             tool_command: None,
             tool_path: None,
             tool_language: None,
+            phase: None,
         };
         let multi_rows = build_message_rows(&multi, theme, false, 40);
         assert_eq!(multi_rows.len(), 5); // top + 3 content + bottom
@@ -4215,7 +4219,7 @@ mod tests {
             expanded: false,
             tool_command: None,
             tool_path: None,
-            tool_language: None,
+            tool_language: None, phase: None,
         };
         let long_rows = build_message_rows(&long, theme, false, 20);
         assert!(long_rows.len() > 5);
@@ -4330,6 +4334,7 @@ mod tests {
             tool_command: None,
             tool_path: None,
             tool_language: None,
+            phase: None,
         };
         let rows = build_message_rows(&msg, theme, false, 18);
         assert!(rows.len() >= 2);

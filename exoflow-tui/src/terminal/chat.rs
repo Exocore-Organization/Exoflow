@@ -465,6 +465,9 @@ async fn drive_turn(
         }
         if native_cards {
             system.push_str(super::native_cards::INSTRUCTIONS);
+            if !notebook_turn {
+                system.push_str("\nFor substantive answers you may prefix the final response with <status>one brief public summary of the approach or verified result in the user's language</status>. Never include private reasoning, secrets, or tool arguments. Keep the answer complete on its own. Skip the prefix for structured output.");
+            }
             if notebook_turn {
                 system.push_str("\nThis is a Notebook request. Deliver a complete interactive note in an exoflow fence now. Use the notes block with titled expandable sections. Leave saving to the local app. No write tools.");
             }
@@ -613,6 +616,12 @@ async fn drive_turn(
         let mut stream_error = None;
         let mut exhausted_empty = false;
         let mut meter = exoflow_sdk::usage::Meter::new(&system, &request_history, &tools);
+        let started = std::time::Instant::now();
+        let mut first_output = None;
+        let mut signaled = false;
+        if native_cards {
+            let _ = sender.send(ChatEvent::ModelStart(started));
+        }
         let mut stream = provider(
             model.clone(),
             request_history,
@@ -626,6 +635,13 @@ async fn drive_turn(
             event = futures_util::StreamExt::next(&mut stream) => event,
         } {
             if let Ok(ref event) = event {
+                if matches!(event["type"].as_str(), Some("content_block_delta"))
+                    || event
+                        .pointer("/content_block/type")
+                        .is_some_and(|v| v == "tool_use")
+                {
+                    first_output.get_or_insert_with(|| started.elapsed());
+                }
                 meter.observe(event)
             }
             match event {
@@ -651,6 +667,7 @@ async fn drive_turn(
                         ));
                     }
                     "thinking" if thinking => {
+                        signaled = true;
                         let _ = sender.send(ChatEvent::Status("Thinking".into()));
                     }
                     "message_delta" if event["finish_reason"] == "invalid_tool_call" => {
@@ -747,6 +764,32 @@ async fn drive_turn(
             }
         }
 
+        if native_cards {
+            let outcome = if cancellation.is_cancelled() {
+                "Request cancelled"
+            } else if stream_error.is_some() || invalid_action {
+                "Request failed"
+            } else if !calls.is_empty() {
+                "Requested tools"
+            } else if text.trim().is_empty() {
+                "No text returned"
+            } else {
+                "Response received"
+            };
+            let summary = text
+                .trim_start()
+                .strip_prefix("<status>")
+                .and_then(|v| v.split_once("</status>"))
+                .filter(|(s, body)| !s.contains(['<', '>']) && !body.trim().is_empty())
+                .map(|(s, _)| s.trim().chars().take(1200).collect())
+                .unwrap_or_default();
+            let _ = sender.send(ChatEvent::ModelEnd {
+                elapsed: first_output.unwrap_or_else(|| started.elapsed()),
+                signaled,
+                summary,
+                outcome,
+            });
+        }
         if let Some(error) = stream_error {
             settle_preview(
                 &sender,
@@ -2225,6 +2268,37 @@ done
             assert_eq!(calls, if allow { 4 } else { 3 });
         }
         std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[tokio::test]
+    async fn native_summary_is_separate_from_answer_without_a_reasoning_signal() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let mut req = request(std::env::temp_dir(), "Calculate 2+2.".into(), tx);
+        req.native_cards = true;
+        drive_turn(req, |_, _, _, _, _| {
+            Box::pin(futures_util::stream::iter(
+                reply("<status>Added two numbers.</status>Four.")
+                    .into_iter()
+                    .map(Ok),
+            ))
+        })
+        .await;
+        let mut steps = Vec::new();
+        while let Ok(event) = rx.try_recv() {
+            match event {
+                ChatEvent::ModelStart(_) => steps.push("start".to_owned()),
+                ChatEvent::ModelEnd {
+                    summary, signaled, ..
+                } => {
+                    assert!(!signaled);
+                    steps.push(summary);
+                }
+                ChatEvent::Narrative(body) => steps.push(body),
+                ChatEvent::Error(e) => panic!("{e}"),
+                _ => {}
+            }
+        }
+        assert_eq!(steps, ["start", "Added two numbers.", "Four."]);
     }
 
     #[tokio::test]
