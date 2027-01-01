@@ -559,6 +559,12 @@ impl eframe::App for Desktop {
         self.client.tick();
         #[cfg(target_os = "android")]
         {
+            if native_android::RESUMED.swap(false, std::sync::atomic::Ordering::AcqRel) {
+                if !self.client.connected && !self.client.busy && !native_android::stopped() {
+                    let _ = self.client.tx.try_send(Action::Attach);
+                }
+                ui.ctx().request_repaint();
+            }
             let [l, t, r, b] = native_android::insets();
             let mut rect = ui.available_rect_before_wrap();
             rect.min += egui::vec2(l, t);
@@ -592,6 +598,8 @@ fn launch_window(options: eframe::NativeOptions) -> Result<(), String> {
         options,
         Box::new(|cc| {
             native::install(&cc.egui_ctx);
+            #[cfg(target_os = "android")]
+            let _ = native_android::RENDERER.set(cc.egui_ctx.clone());
             Ok(Box::new(Desktop {
                 view: Default::default(),
                 client: Client::new(cc.egui_ctx.clone()),

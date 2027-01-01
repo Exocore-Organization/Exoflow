@@ -2,7 +2,7 @@
 # Inspect only the debug application, without running commands in the guest,
 # installing packages, changing permissions or extracting user data.
 set -euo pipefail
-pkg=dev.exocode.exocode_mobile.debug
+pkg=org.exocore.exoflow.debug
 adb_cmd=(adb)
 if [[ -n ${ANDROID_SERIAL:-} ]]; then adb_cmd+=(-s "$ANDROID_SERIAL"); fi
 state=${1:-running}

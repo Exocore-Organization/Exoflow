@@ -1,4 +1,4 @@
-package dev.exocode.exoflowpatch;
+package org.exocore.exoflowpatch;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -17,7 +17,7 @@ public final class Patch extends Activity {
     private TextView message;
     private Button save;
     private File staged;
-    private static final String APP = "dev.exocode.exocode_mobile";
+    private static final boolean NEW_ID = !Release.BASE_PACKAGE.equals("org.exocore.exoflow");
 
     private TextView line(LinearLayout layout, String value, int size) {
         TextView label = new TextView(this);
@@ -40,8 +40,10 @@ public final class Patch extends Activity {
         content.setPadding(pad,pad*2,pad,pad*2);
         line(content, "ExoFlow Patch", 26);
         line(content, "Build " + Release.BASE + "  →  v" + Release.VERSION + "  ·  ARM64", 17);
-        line(content, "Stop the ExoFlow engine first. This offline patch uses the installed app to rebuild the signed update. Keep ExoFlow installed.", 16);
-        message = line(content, "Choose Downloads when prompted. Open the saved APK to finish updating.", 15);
+        line(content, NEW_ID
+                ? "Stop the old engine first. This installs a separate ExoFlow app. Chats and files stay in the old app. Keep it installed."
+                : "Stop the ExoFlow engine first. This offline patch uses the installed app to rebuild the signed update. Keep ExoFlow installed.", 16);
+        message = line(content, "Choose Downloads when prompted. Open the saved APK to install.", 15);
         save = new Button(this);
         save.setText("Prepare update");
         content.addView(save);
@@ -72,7 +74,7 @@ public final class Patch extends Activity {
 
     private void prepare() {
         try {
-            ApplicationInfo app = getPackageManager().getApplicationInfo(APP, 0);
+            ApplicationInfo app = getPackageManager().getApplicationInfo(Release.BASE_PACKAGE, 0);
             File base = new File(app.sourceDir);
             if ((app.splitSourceDirs != null && app.splitSourceDirs.length != 0)
                     || !matches(base, Release.BEFORE)) {
@@ -119,7 +121,7 @@ public final class Patch extends Activity {
                     while ((n=in.read(buf)) != -1) out.write(buf,0,n);
                 }
                 staged.delete();
-                status("Saved. Open the APK from Files and choose Update. Remove ExoFlow Patch after installation.");
+                status("Saved. Open the APK from Files and choose " + (NEW_ID ? "Install" : "Update") + ". Remove ExoFlow Patch after installation.");
             } catch (Exception e) { status("Save failed. Free some space and try again."); }
         }).start();
     }

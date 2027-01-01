@@ -28,7 +28,7 @@ fn apply(input: BorrowedFd<'_>, output: BorrowedFd<'_>) -> Result<()> {
 /// # Safety
 /// The caller must hold both open descriptors throughout this synchronous call.
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_dev_exocode_exoflowpatch_Patch_rebuild(
+pub unsafe extern "system" fn Java_org_exocore_exoflowpatch_Patch_rebuild(
     _: *mut std::ffi::c_void,
     _: *mut std::ffi::c_void,
     input: i32,

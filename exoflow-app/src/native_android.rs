@@ -233,7 +233,7 @@ pub(crate) fn pairing_clipboard() -> Option<String> {
 }
 
 #[unsafe(no_mangle)]
-extern "system" fn Java_dev_exocode_exocode_1mobile_MainActivity_serviceStatus(
+extern "system" fn Java_org_exocore_exoflow_MainActivity_serviceStatus(
     _: *mut jni::sys::JNIEnv,
     _: jni::sys::jclass,
     value: i32,
@@ -241,7 +241,7 @@ extern "system" fn Java_dev_exocode_exocode_1mobile_MainActivity_serviceStatus(
     SERVICE.store(value, Ordering::Release);
 }
 #[unsafe(no_mangle)]
-extern "system" fn Java_dev_exocode_exocode_1mobile_MainActivity_viewport(
+extern "system" fn Java_org_exocore_exoflow_MainActivity_viewport(
     _: *mut jni::sys::JNIEnv,
     _: jni::sys::jclass,
     left: i32,
@@ -279,4 +279,20 @@ pub(crate) fn pet_image(launch: bool) -> Option<String> {
             env.cast_local::<JString>(value)?.try_to_string(env)
         })
         .ok()
+}
+
+// Resume callbacks run on Android's main thread. Only signal the renderer
+// here, never wait for a socket response or start another foreground service.
+pub static RENDERER: std::sync::OnceLock<eframe::egui::Context> = std::sync::OnceLock::new();
+pub static RESUMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[unsafe(no_mangle)]
+extern "system" fn Java_org_exocore_exoflow_MainActivity_refreshRenderer(
+    _: *mut jni::sys::JNIEnv,
+    _: jni::sys::jclass,
+) {
+    if let Some(ctx) = RENDERER.get() {
+        RESUMED.store(true, Ordering::Release);
+        thread::spawn(move || ctx.request_repaint());
+    }
 }

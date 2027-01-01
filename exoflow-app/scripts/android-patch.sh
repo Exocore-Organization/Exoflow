@@ -24,7 +24,13 @@ check_cert() {
 for apk in "$base" "$next"; do
     check_cert "$apk"
     aapt2 dump badging "$apk" > "$work/info"
-    grep -Fq "package: name='dev.exocode.exocode_mobile'" "$work/info"
+    package=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" "$work/info")
+    if [[ $apk == "$base" ]]; then
+        case "$package" in org.exocore.exoflow|dev.exocode.exocode_mobile) ;; *) exit 1;; esac
+        base_package=$package
+    else
+        [[ $package == org.exocore.exoflow ]]
+    fi
     grep -Fxq "native-code: 'arm64-v8a'" "$work/info"
 done
 version=$(sed -n "s/^package: .*versionName='\([0-9.]*\)'.*/\1/p" "$work/info")
@@ -33,8 +39,9 @@ build=$(aapt2 dump badging "$base" | sed -n "s/^package: .*versionCode='\([0-9]*
 [[ -n $version && -n $build && $code -gt $build ]]
 export EXOFLOW_PATCH="$patch" EXOFLOW_TARGET_BYTES=$(stat -c %s "$next")
 cat >"$work/Release.java" <<JAVA
-package dev.exocode.exoflowpatch;
+package org.exocore.exoflowpatch;
 final class Release {
+    static final String BASE_PACKAGE = "$base_package";
     static final int BASE = $build;
     static final String VERSION = "$version";
     static final String BEFORE = "$(sha256sum "$base" | cut -d' ' -f1)";
@@ -47,7 +54,7 @@ python3 - "$work" "$base" "$next" <<'PY'
 from pathlib import Path
 import ctypes, sys, filecmp
 work, base, target = map(Path, sys.argv[1:])
-rebuild = ctypes.CDLL(str(work/'host.so')).Java_dev_exocode_exoflowpatch_Patch_rebuild
+rebuild = ctypes.CDLL(str(work/'host.so')).Java_org_exocore_exoflowpatch_Patch_rebuild
 rebuild.restype = ctypes.c_ubyte
 with base.open('rb') as src, (work/'result.apk').open('wb') as out:
     if rebuild(None, None, src.fileno(), out.fileno()) != 1:

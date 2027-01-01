@@ -36,7 +36,7 @@ impl Target {
             "Unknown ABI",
         )?;
         let id = match (os, kind, profile) {
-            ("android", "apk", "app") => "dev.exocode.exocode_mobile",
+            ("android", "apk", "app") => "org.exocore.exoflow",
             ("linux", "deb", "tui" | "app" | "both") => "exoflow",
             ("linux", "cli", "tui") => "exoflow",
             ("linux", "app", "app") => "exoflow-app",

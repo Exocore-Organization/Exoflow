@@ -1,4 +1,4 @@
-package dev.exocode.exocode_mobile;
+package org.exocore.exoflow;
 
 import android.app.*;
 import android.content.Intent;
@@ -16,8 +16,8 @@ public final class AgentService extends Service {
     static { System.loadLibrary("exoflow_app"); }
     private static final String CHANNEL = "agent-work";
     private static final int ID = 3001;
-    static final String START = "dev.exocode.exocode_mobile.START";
-    private static final String STOP = "dev.exocode.exocode_mobile.STOP";
+    static final String START = "org.exocore.exoflow.START";
+    private static final String STOP = "org.exocore.exoflow.STOP";
     private volatile boolean stopping;
     private boolean active;
     private SharedPreferences session;

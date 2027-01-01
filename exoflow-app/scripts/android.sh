@@ -66,14 +66,14 @@ trap 'rm -rf -- "$work"' EXIT
 mkdir "$work"/{classes,gen,dex}
 cache=${XDG_CACHE_HOME:-$HOME/.cache}/exoflow/android
 mkdir -p -m 700 "$cache"
-id=dev.exocode.exocode_mobile
+id=org.exocore.exoflow
 if [[ $mode == debug ]]; then id=$id.debug; fi
 "$bt/aapt2" compile --no-crunch --dir packaging/android/res -o "$work/res.zip"
 "$bt/aapt2" link -I "$jar" --manifest packaging/android/AndroidManifest.xml \
     --replace-version --version-name "$version" --version-code "$code" \
     --rename-manifest-package "$id" --java "$work/gen" -o "$work/base.apk" "$work/res.zip"
 javac -source 8 -target 8 -Xlint:-options -encoding UTF-8 -bootclasspath "$bt/core-lambda-stubs.jar:$jar" \
-    -d "$work/classes" packaging/android/*.java "$work"/gen/dev/exocode/exocode_mobile/R.java
+    -d "$work/classes" packaging/android/*.java "$work"/gen/org/exocore/exoflow/R.java
 jar cf "$work/bridge.jar" -C "$work/classes" .
 "$bt/d8" --thread-count 1 --min-api 28 --lib "$jar" --output "$work/dex" "$work/bridge.jar"
 if [[ $step == prepare ]]; then echo 'NativeActivity, foreground service and resources compiled'; exit; fi

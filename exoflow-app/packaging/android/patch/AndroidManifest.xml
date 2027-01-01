@@ -1,6 +1,6 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.exocode.exoflowpatch">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.exocore.exoflowpatch">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36"/>
-    <queries><package android:name="dev.exocode.exocode_mobile"/></queries>
+    <queries><package android:name="org.exocore.exoflow"/><package android:name="dev.exocode.exocode_mobile"/></queries>
     <application android:label="ExoFlow Patch" android:allowBackup="false" android:extractNativeLibs="true" android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".Patch" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>

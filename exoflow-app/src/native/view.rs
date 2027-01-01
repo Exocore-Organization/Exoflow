@@ -52,6 +52,7 @@ enum Page {
     Pets,
     Updates,
     Models,
+    Exocore,
     ExoLlmAI,
     Runtime,
 }

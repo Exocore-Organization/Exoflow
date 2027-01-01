@@ -77,7 +77,7 @@ scripts/update-ci.sh linux x86_64 cli tui "$VERSION" "$OUT" \
 
 For a first release omit the base pairs in both commands. Retain up to three recent exact artifacts and one older compatibility anchor per target. The generator emits only beneficial patches. Preserve the exact generated filenames for the signed JSON envelope, versioned package, `.exopatch` files and `.sha256` list. The tag must be `v` followed by the manifest version.
 
-The signing script checks Git origin and the package versions. It uses `readelf` for standalone Linux builds and `dpkg-deb` for Debian package identity and profile. Android requires `apksigner`, `aapt`, the original `dev.exocode.exocode_mobile` identity, a single matching ABI and `EXOFLOW_ANDROID_CERT_SHA256`. Windows requires `osslsigncode` and `EXOFLOW_WINDOWS_CERT_SHA256`. Verify the installer payload architecture and profile separately on Windows. The platform signing certificates and update manifest key are independent.
+The signing script checks Git origin and the package versions. It uses `readelf` for standalone Linux builds and `dpkg-deb` for Debian package identity and profile. Android requires `apksigner`, `aapt`, the official `org.exocore.exoflow` identity, a single matching ABI and `EXOFLOW_ANDROID_CERT_SHA256`. Windows requires `osslsigncode` and `EXOFLOW_WINDOWS_CERT_SHA256`. Verify the installer payload architecture and profile separately on Windows. The platform signing certificates and update manifest key are independent.
 
 ## Verification and remaining work
 
@@ -102,3 +102,13 @@ exoflow-app/scripts/android-patch.sh "$BASE_APK" "$TARGET_APK" "$VERIFIED_DELTA"
 ```
 
 The helper embeds one patch in its Rust library and uses the updater's existing delta decoder. Its build checks both APK certificates and exercises the same Rust function on the build host to compare every reconstructed byte before signing. Only publish it alongside the corresponding signed target and checksums.
+
+### Android package transition in 0.1.3
+
+The official release ID is `org.exocore.exoflow`. Builds through 4023 used
+`dev.exocode.exocode_mobile`. Stop the old engine from its notification before
+opening the new app. Both engines use localhost port 3210. Keep the old app
+installed until you have backed up your work. Android isolates their data.
+The offline patch helper can use the exact older signed APK as input and
+reconstruct the new installer. It cannot transfer chats or workspace files.
+The in-app updater must continue rejecting mismatched package IDs.

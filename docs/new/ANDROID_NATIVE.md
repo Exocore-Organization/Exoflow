@@ -6,7 +6,7 @@ Choose `ExoFlow-app-android-arm64-v8a-public-debug.apk` from the GitHub prerelea
 
 ## Try the local build
 
-Use `target/dist/ExoFlow-app-android-arm64-v8a-debug.apk`. The older APK without `-app-` is a different build. This local debug package uses `dev.exocode.exocode_mobile.debug` to coexist with the original app. Use a 64-bit ARM Android phone with Android 9 or newer and OpenGL ES 3.0. The manifest targets SDK 36.
+Use `target/dist/ExoFlow-app-android-arm64-v8a-debug.apk`. The older APK without `-app-` is a different build. This local debug package uses `org.exocore.exoflow.debug` to coexist with the original app. Use a 64-bit ARM Android phone with Android 9 or newer and OpenGL ES 3.0. The manifest targets SDK 36.
 
 1. Install the signed debug APK. No desktop connection, root, separate Termux application or distribution download is required.
 2. Open ExoFlow Agent. Read the setup explanation, select the consent checkbox and tap **Install Ubuntu + TUI**. Allow notifications so that the runtime remains visible and can be stopped.

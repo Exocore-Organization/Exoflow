@@ -255,7 +255,7 @@ fn shortcuts_fill_a_draft_without_sending_and_keep_original_model_ids() {
     s.state["models"] = json!([
         {"id":"example","label":"example"},
         {"id":"example-v4.1-flash-free"},
-        {"id":"foo","label":"My local model"}
+        {"id":"custom/exollmai-local","label":"My local model"}
     ]);
     s.view.text = "One more thing".into();
     s.render(vec![]);
@@ -264,12 +264,21 @@ fn shortcuts_fill_a_draft_without_sending_and_keep_original_model_ids() {
     let draft = s.view.text.clone();
     s.render(vec![]);
     s.click_local(121., 30.);
+    s.tap("ExoLlmAI");
+    s.shows("My local model");
+    s.tap("All providers");
+    s.tap("Exocore");
     let labels = s.render(vec![]).1;
-    assert!(labels.iter().any(|v| v == "Example V4.1 Flash Free"));
-    assert!(labels.iter().any(|v| v == "My local model"));
+    assert!(!labels.iter().any(|v| v == "My local model"));
+    let p = s
+        .targets
+        .iter()
+        .find(|(v, _)| v == "DeepSeek V4.1 Flash Free")
+        .unwrap()
+        .1;
     assert_eq!(
-        s.click(92., 86.),
-        Some(json!({"op":"model","id":"example-v4.1-flash-free"}))
+        s.click(p.x, p.y),
+        Some(json!({"op":"model","id":"deepseek-v4.1-flash-free"}))
     );
     assert_eq!(s.view.text, draft);
     assert!(s.view.page == Page::Chat);
@@ -301,7 +310,7 @@ fn usage_settings_and_mode_follow_the_terminal_snapshot() {
     s.render(vec![]);
     s.click_local(140., 30.);
     s.render(vec![]);
-    assert_eq!(s.click(74., 270.), Some(json!({"op":"mode","plan":false})));
+    assert_eq!(s.click(74., 215.), Some(json!({"op":"mode","plan":false})));
 }
 
 #[test]
@@ -342,7 +351,7 @@ fn app_appearance_syntax_and_devices_are_separate_local_routes() {
 }
 
 #[test]
-fn quick_menu_reaches_the_fourth_model_without_opening_more_models() {
+fn quick_menu_groups_all_four_models_under_exocore() {
     let mut s = Session::new();
     s.state["model"] = json!("example-v4.1-flash-free");
     s.state["models"] = json!([
@@ -351,6 +360,9 @@ fn quick_menu_reaches_the_fourth_model_without_opening_more_models() {
     ]);
     s.render(vec![]);
     s.click_local(121., 30.);
+    let providers = s.render(vec![]).1;
+    assert!(!providers.iter().any(|v| v == "Big Pickle"));
+    s.tap("Exocore");
     let labels = s.render(vec![]).1;
     for name in [
         "Sample Free",
@@ -359,8 +371,14 @@ fn quick_menu_reaches_the_fourth_model_without_opening_more_models() {
     ] {
         assert!(labels.iter().any(|s| s == name), "{labels:?}");
     }
+    let p = s
+        .targets
+        .iter()
+        .find(|(v, _)| v == "Nemotron 3.5 Lightning Free")
+        .unwrap()
+        .1;
     assert_eq!(
-        s.click(92., 174.),
+        s.click(p.x, p.y),
         Some(json!({"op":"model","id":"example-3.5-lightning-free"}))
     );
 }

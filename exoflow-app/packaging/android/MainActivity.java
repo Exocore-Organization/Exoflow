@@ -1,4 +1,4 @@
-package dev.exocode.exocode_mobile;
+package org.exocore.exoflow;
 
 import android.app.NativeActivity;
 import android.app.NotificationManager;
@@ -54,19 +54,46 @@ public final class MainActivity extends NativeActivity {
         getWindow().getDecorView().requestApplyInsets();
     }
 
-    @Override protected void onDestroy() {
-        super.onDestroy();
-        // winit permits a single event loop per process. After NativeActivity
-        // tears it down, release only the dedicated UI process. The engine
-        // and installer callbacks live in other processes.
+    // NativeActivity waits synchronously for the renderer on shutdown.
+    // Never leave a wedged, single-use winit loop behind for the next launch.
+    private void exitRenderer() {
         if (android.app.Application.getProcessName().equals(getPackageName() + ":ui")) {
             android.os.Process.killProcess(android.os.Process.myPid());
         }
     }
 
+    @Override protected void onDestroy() {
+        new Thread(() -> {
+            android.os.SystemClock.sleep(2000);
+            exitRenderer();
+        }, "ExoFlow UI teardown").start();
+        try {
+            super.onDestroy();
+        } finally {
+            exitRenderer();
+        }
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        refreshSurface();
+    }
+
+    private void refreshSurface() {
+        View decor = getWindow().getDecorView();
+        decor.requestApplyInsets();
+        decor.requestLayout();
+        decor.postInvalidateOnAnimation();
+        refreshRenderer();
+    }
+
+    private static native void refreshRenderer();
+
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        refreshSurface();
         if (wantService) requestService();
     }
     @Override protected void onPause() {

@@ -13,16 +13,16 @@ trap 'rm -rf -- "$scratch"' EXIT
 grep -E '^Verified using v[23] scheme .*: true$' "$scratch/signature"
 "$bt/zipalign" -c -P 16 4 "$apk"
 "$bt/aapt2" dump badging "$apk" > "$scratch/badging"
-id=dev.exocode.exocode_mobile
+id=org.exocore.exoflow
 if [[ $apk == *-debug.apk ]]; then id=$id.debug; fi
 grep -F "package: name='$id'" "$scratch/badging"
 "$bt/aapt2" dump xmltree --file AndroidManifest.xml "$apk" > "$scratch/manifest"
 grep -E 'extractNativeLibs.*=true' "$scratch/manifest"
-grep -F 'dev.exocode.exocode_mobile.AgentService' "$scratch/manifest"
+grep -F 'org.exocore.exoflow.AgentService' "$scratch/manifest"
 grep -F ':ui' "$scratch/manifest"
 grep -F ':engine' "$scratch/manifest"
 if grep -Eiq 'com.termux|RUN_COMMAND' "$scratch/manifest"; then exit 1; fi
-grep -F "launchable-activity: name='dev.exocode.exocode_mobile.MainActivity'" "$scratch/badging"
+grep -F "launchable-activity: name='org.exocore.exoflow.MainActivity'" "$scratch/badging"
 grep -Fx "minSdkVersion:'28'" "$scratch/badging"
 grep -Fx "targetSdkVersion:'36'" "$scratch/badging"
 grep -Fx "native-code: 'arm64-v8a'" "$scratch/badging"
@@ -43,7 +43,7 @@ with zipfile.ZipFile(apk) as pkg:
             raise SystemExit(f"Missing {name}")
     native = pkg.getinfo("lib/arm64-v8a/libexoflow_app.so")
     dex = pkg.read("classes.dex")
-    for cls in (b'Ldev/exocode/exocode_mobile/MainActivity;', b'Ldev/exocode/exocode_mobile/AgentService;'):
+    for cls in (b'Lorg/exocore/exoflow/MainActivity;', b'Lorg/exocore/exoflow/AgentService;'):
         if cls not in dex:
             raise SystemExit(f'missing Android class {cls!r}')
     for prefix in (b'Lio/flutter/', b'Lkotlin/', b'Lorg/rustls/', b'com.termux'):

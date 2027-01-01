@@ -299,6 +299,7 @@ pub(super) fn overlay(app: &mut Native, ui: &mut Ui, c: Colors, screen: Rect) {
     let inner = &mut child(panel, r.shrink2(vec2(18., 14.)), "sheet");
     let title = match page {
         Page::Models => "Models",
+        Page::Exocore => "Exocore",
         Page::ExoLlmAI => "ExoLlmAI",
         _ => "Options",
     };
@@ -310,7 +311,8 @@ pub(super) fn overlay(app: &mut Native, ui: &mut Ui, c: Colors, screen: Rect) {
         .auto_shrink([false, false])
         .id_salt(title)
         .show(inner, |ui| match page {
-            Page::Models => models(app, ui, c),
+            Page::Models => providers(app, ui, c),
+            Page::Exocore => models(app, ui, c, true),
             Page::ExoLlmAI => exollmai(app, ui, c),
             Page::Options => {
                 if row(ui, c, "Attach text or code files", "\u{e226}", false) {
@@ -347,6 +349,10 @@ pub(super) fn heading(ui: &mut Ui, c: Colors, title: &str) -> bool {
     icon_button(ui, close, "Close", "\u{e5cd}", c.muted, c.glass, c.border).clicked()
 }
 fn exollmai(app: &mut Native, ui: &mut Ui, c: Colors) {
+    models(app, ui, c, false);
+    if app.view.page != Page::ExoLlmAI {
+        return;
+    }
     if row(ui, c, "Local instance", "\u{e30a}", false) {
         command(app, "/models exollmai");
         return;
@@ -378,28 +384,46 @@ fn exollmai(app: &mut Native, ui: &mut Ui, c: Colors) {
         command(app, &cmd);
     }
 }
-fn models(app: &mut Native, ui: &mut Ui, c: Colors) {
+pub(super) fn providers(app: &mut Native, ui: &mut Ui, c: Colors) {
+    if row(ui, c, "Exocore", "\u{e65f}", false) {
+        app.view.model_query.clear();
+        app.view.page = Page::Exocore;
+    }
     if row(ui, c, "ExoLlmAI", "\u{e3a1}", false) {
+        app.view.model_query.clear();
         app.view.page = Page::ExoLlmAI;
+    }
+}
+fn models(app: &mut Native, ui: &mut Ui, c: Colors, core: bool) {
+    if row(ui, c, "All providers", "\u{e5c4}", false) {
+        app.view.page = Page::Quick;
         return;
     }
-    ui.add(
-        TextEdit::singleline(&mut app.view.model_query)
-            .hint_text("Search models")
-            .desired_width(ui.available_width())
-            .char_limit(128),
-    );
-    if row(ui, c, "Manage models and providers", "\u{e8b8}", false) {
-        if app.dispatch(json!({"op":"prompt","text":"/models"})) {
-            app.view.page = Page::Chat;
+    if !core {
+        ui.add(
+            TextEdit::singleline(&mut app.view.model_query)
+                .hint_text("Search models")
+                .desired_width(ui.available_width())
+                .char_limit(128),
+        );
+        if row(ui, c, "Manage models and providers", "\u{e8b8}", false) {
+            if app.dispatch(json!({"op":"prompt","text":"/models"})) {
+                app.view.page = Page::Chat;
+            }
+            return;
         }
-        return;
     }
     let query = app.view.model_query.trim().to_lowercase();
     let mut shown = false;
     let mut selected = None;
     for model in rows(app.state, "models") {
         let id = text(model, "id");
+        if id.is_empty()
+            || (core && id.starts_with("custom/"))
+            || (!core && !id.starts_with("custom/exollmai-"))
+        {
+            continue;
+        }
         let label = model["label"]
             .as_str()
             .filter(|s| !s.is_empty())
@@ -422,7 +446,7 @@ fn models(app: &mut Native, ui: &mut Ui, c: Colors) {
             selected = Some(id);
         }
     }
-    if !shown {
+    if !shown && (core || !query.is_empty()) {
         ui.label(RichText::new("No matching models").color(c.muted));
     }
     if let Some(id) = selected

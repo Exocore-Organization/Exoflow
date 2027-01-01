@@ -12,11 +12,11 @@ abi, mode = sys.argv[3:5]
 if abi != 'arm64-v8a':
     raise SystemExit('Unsupported architecture for the Ubuntu payload')
 symbols = (work / 'symbols').read_text().split()
-for name in ('ANativeActivity_onCreate', 'Java_dev_exocode_exocode_1mobile_MainActivity_viewport',
-             'Java_dev_exocode_exocode_1mobile_MainActivity_serviceStatus',
-             'Java_dev_exocode_exocode_1mobile_AgentService_runEngine',
-             'Java_dev_exocode_exocode_1mobile_AgentService_resetCancellation',
-             'Java_dev_exocode_exocode_1mobile_AgentService_cancelWork'):
+for name in ('ANativeActivity_onCreate', 'Java_org_exocore_exoflow_MainActivity_refreshRenderer', 'Java_org_exocore_exoflow_MainActivity_viewport',
+             'Java_org_exocore_exoflow_MainActivity_serviceStatus',
+             'Java_org_exocore_exoflow_AgentService_runEngine',
+             'Java_org_exocore_exoflow_AgentService_resetCancellation',
+             'Java_org_exocore_exoflow_AgentService_cancelWork'):
     if name not in symbols:
         raise SystemExit(f'Missing native entry point {name}')
 segments = [line.split() for line in (work / 'headers').read_text().splitlines()

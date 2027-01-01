@@ -219,7 +219,7 @@ fn check_cancel() -> io::Result<()> {
 }
 
 #[unsafe(no_mangle)]
-extern "system" fn Java_dev_exocode_exocode_1mobile_AgentService_runEngine<'local>(
+extern "system" fn Java_org_exocore_exoflow_AgentService_runEngine<'local>(
     mut input: EnvUnowned<'local>,
     java: JObject<'local>,
     assets: JObject<'local>,
@@ -277,7 +277,7 @@ extern "system" fn Java_dev_exocode_exocode_1mobile_AgentService_runEngine<'loca
 }
 
 #[unsafe(no_mangle)]
-extern "system" fn Java_dev_exocode_exocode_1mobile_AgentService_resetCancellation(
+extern "system" fn Java_org_exocore_exoflow_AgentService_resetCancellation(
     _: *mut jni::sys::JNIEnv,
     _: jni::sys::jclass,
 ) {
@@ -285,7 +285,7 @@ extern "system" fn Java_dev_exocode_exocode_1mobile_AgentService_resetCancellati
 }
 
 #[unsafe(no_mangle)]
-extern "system" fn Java_dev_exocode_exocode_1mobile_AgentService_cancelWork(
+extern "system" fn Java_org_exocore_exoflow_AgentService_cancelWork(
     _: *mut jni::sys::JNIEnv,
     _: jni::sys::jclass,
 ) {

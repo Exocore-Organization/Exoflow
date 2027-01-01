@@ -3,23 +3,7 @@
 use super::*;
 
 pub(super) fn quick(app: &mut Native, ui: &mut Ui, c: Colors, screen: Rect) {
-    let active = text(app.state, "model");
-    const QUICK_MODELS: usize = 4;
-    let mut choices = Vec::with_capacity(QUICK_MODELS);
-    if !active.is_empty() {
-        choices.push((active, model_label(app.state)));
-    }
-    for item in rows(app.state, "models") {
-        let id = text(item, "id");
-        if choices.len() == QUICK_MODELS {
-            break;
-        }
-        if !id.is_empty() && !choices.iter().any(|(value, _)| *value == id) {
-            let label = text(item, "label");
-            choices.push((id, if label.is_empty() { id } else { label }));
-        }
-    }
-    let height = 24. + choices.len() as f32 * 44. + 8. + 5. * 44.;
+    let height: f32 = 24. + 5. * 44.;
     let r = Rect::from_min_size(
         pos2(
             screen.center().x - (screen.width() - 24.).min(344.) / 2.,
@@ -42,50 +26,10 @@ pub(super) fn quick(app: &mut Native, ui: &mut Ui, c: Colors, screen: Rect) {
         .auto_shrink([false, false])
         .show(&mut inner, |ui| {
             ui.spacing_mut().item_spacing.y = 0.;
-            for (id, name) in choices {
-                let (r, _) =
-                    ui.allocate_exact_size(vec2(ui.available_width(), 44.), Sense::hover());
-                let selected = active == id;
-                if button(
-                    ui,
-                    r.shrink2(vec2(0., 2.)),
-                    id,
-                    if selected {
-                        mix(fill, c.accent, 0.17)
-                    } else {
-                        C::TRANSPARENT
-                    },
-                    C::TRANSPARENT,
-                    12,
-                )
-                .clicked()
-                    && (selected || app.dispatch(json!({"op":"model","id":id})))
-                {
-                    app.view.page = Page::Chat;
-                }
-                line(
-                    ui,
-                    Rect::from_min_max(r.min + vec2(16., 0.), r.max - vec2(44., 0.)),
-                    &display_name(name),
-                    medium(15.),
-                    c.text,
-                );
-                if selected {
-                    icon(
-                        ui,
-                        Rect::from_center_size(r.right_center() - vec2(28., 0.), Vec2::splat(24.)),
-                        "\u{e5ca}",
-                        19.,
-                        c.accent,
-                    );
-                }
-            }
-            ui.add_space(8.);
+            panels::providers(app, ui, c);
             let plan = app.state["plan"] == true;
             for (glyph, label, cmd, value) in [
-                ("\u{e65f}", "More models", "/models", ""),
                 ("\u{f06c}", "Subagents", "/subagents", ""),
-                ("\u{e3a1}", "ExoLlmAI", "/models exollmai", ""),
                 ("\u{ea0b}", "Reasoning effort", "/effort", ""),
                 ("\u{e8d4}", "Mode", "", if plan { "Plan" } else { "Agent" }),
             ] {
@@ -95,9 +39,7 @@ pub(super) fn quick(app: &mut Native, ui: &mut Ui, c: Colors, screen: Rect) {
                 ui.painter()
                     .hline(r.x_range(), r.top(), Stroke::new(1., c.border));
                 if button(ui, row, label, C::TRANSPARENT, C::TRANSPARENT, 18).clicked() {
-                    if cmd == "/models exollmai" {
-                        app.view.page = Page::ExoLlmAI;
-                    } else if !cmd.is_empty() {
+                    if !cmd.is_empty() {
                         command(app, cmd)
                     } else if app.dispatch(json!({"op":"mode","plan":!plan})) {
                         app.view.page = Page::Chat;

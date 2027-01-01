@@ -40,7 +40,7 @@ if [[ ${1:-} == sign ]]; then
             [[ ${digest,,} == "${cert,,}" ]] || { echo "Android signing identity mismatch" >&2; exit 1; }
             case "$4" in aarch64) abi=arm64-v8a;; arm) abi=armeabi-v7a;; x86|x86_64) abi=$4;; *) exit 2;; esac
             info=$(aapt dump badging "$8")
-            grep -F "package: name='dev.exocode.exocode_mobile'" <<<"$info" |grep -Fq "versionName='$7'" || exit 1
+            grep -F "package: name='org.exocore.exoflow'" <<<"$info" |grep -Fq "versionName='$7'" || exit 1
             grep -Fxq "native-code: '$abi'" <<<"$info" || { echo "Expected a single matching Android ABI" >&2; exit 1; }
             ;;
         windows/exe)

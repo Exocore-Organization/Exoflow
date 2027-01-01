@@ -1,4 +1,4 @@
-package dev.exocode.exocode_mobile;
+package org.exocore.exoflow;
 
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
@@ -47,7 +47,7 @@ public final class InstallResult extends BroadcastReceiver {
                     while ((n = in.read(block)) > 0) out.write(block, 0, n);
                     session.fsync(out);
                 }
-                Intent result = new Intent(context, InstallResult.class).setAction("dev.exocode.exocode_mobile.UPDATE");
+                Intent result = new Intent(context, InstallResult.class).setAction("org.exocore.exoflow.UPDATE");
                 int flags = PendingIntent.FLAG_UPDATE_CURRENT;
                 // PackageInstaller fills status extras. Only the explicit non-exported receiver gets them.
                 if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
