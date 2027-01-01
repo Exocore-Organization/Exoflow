@@ -101,7 +101,11 @@ impl App {
             }
             None
         };
-        self.thinking = super::thinking::mode(&self.model, protocol, &self.settings);
+        self.thinking = if self.native_cards {
+            Some(true)
+        } else {
+            super::thinking::mode(&self.model, protocol, &self.settings)
+        };
     }
 
     pub(super) fn cancel_window_lookup(&mut self) {

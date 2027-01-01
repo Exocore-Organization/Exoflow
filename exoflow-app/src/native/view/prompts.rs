@@ -719,6 +719,14 @@ fn picker(app: &mut Native, ui: &mut Ui, p: &Value, c: Colors) {
     } else if more {
         Some(json!({"op":"filter","text":dialog.input,"id":p["id"]}))
     } else if let Some(index) = choose {
+        if kind == "ExoLocation"
+            && items.get(index).and_then(Value::as_str) == Some("Hosted instance")
+        {
+            if app.dispatch(json!({"op":"close","id":p["id"]})) {
+                app.view.page = Page::ExoLlmAI;
+            }
+            return;
+        }
         dialog.selected = index;
         Some(json!({"op":"pick","index":index,"toggle":multi,"id":p["id"]}))
     } else {

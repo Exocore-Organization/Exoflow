@@ -88,6 +88,10 @@ fn guest_round_trip() {
     );
     let user = request(&mut client, json!({"op":"username","text":"Local QA"}));
     assert_eq!(user["state"]["username"], "Local QA");
+    assert_eq!(user["state"]["thinking"], true);
+    let mode = request(&mut client, json!({"op":"prompt","text":"/thinking off"}));
+    assert_eq!(mode["ok"], true);
+    assert_eq!(mode["state"]["thinking"], true);
     let invalid = request(&mut client, json!({"op":"workspace","path":".."}));
     assert_eq!(invalid["ok"], false);
     let next = request(&mut client, json!({"op":"prompt","text":"/help"}));

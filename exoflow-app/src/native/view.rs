@@ -52,6 +52,7 @@ enum Page {
     Pets,
     Updates,
     Models,
+    ExoLlmAI,
     Runtime,
 }
 
@@ -69,6 +70,7 @@ pub struct View {
     from_settings: bool,
     dialog: prompts::Dialog,
     model_query: String,
+    provider_url: String,
     username: String,
     text: String,
     suggestion_selected: usize,
@@ -623,8 +625,14 @@ fn welcome(app: &mut Native, ui: &mut Ui, c: Colors) {
                 {
                     app.view.page = Page::Quick;
                 }
-                center_text(ui, r, name, medium(14.), c.text);
-                let p = r.center() - vec2(53., 0.);
+                let enabled = app.state["thinking"] == true;
+                let caption = if enabled {
+                    format!("{name}  ·  Thinking on")
+                } else {
+                    name.to_owned()
+                };
+                center_text(ui, r, &caption, medium(14.), c.text);
+                let p = r.center() - vec2(if enabled { 100. } else { 53. }, 0.);
                 for (x, y) in [(0., 0.), (0., -4.), (0., 4.), (-4., 0.), (4., 0.)] {
                     ui.painter().rect_filled(
                         Rect::from_center_size(p + vec2(x, y), Vec2::splat(4.)),

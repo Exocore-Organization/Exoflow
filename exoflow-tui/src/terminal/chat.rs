@@ -207,8 +207,9 @@ async fn drive_turn(
         .is_some_and(|p| exoflow_sdk::providers::exollmai::base_url(p).is_some());
     let supports_tools =
         !model.starts_with("custom/") || exollmai || profile.as_ref().is_some_and(|p| p.tools);
-    let thinking = super::thinking::mode(&model, profile.as_ref().map(|p| p.protocol), &api_keys)
-        == Some(true);
+    let thinking = native_cards
+        || super::thinking::mode(&model, profile.as_ref().map(|p| p.protocol), &api_keys)
+            == Some(true);
     let mut correction = None;
     super::plugins::scope(&mut api_keys, last_user_request);
     // Resolve only a direct folder request in the current user message.
@@ -2228,10 +2229,15 @@ done
 
     #[tokio::test]
     async fn thinking_mode_forwards_only_activity_and_preserves_the_answer() {
-        for enabled in [true, false] {
+        for (native, saved, enabled) in [
+            (false, true, true),
+            (false, false, false),
+            (true, false, true),
+        ] {
             let (tx, mut rx) = mpsc::unbounded_channel();
             let mut req = request(std::env::temp_dir(), "hi".into(), tx);
-            req.settings["thinking"] = json!({"deepseek-free":enabled});
+            req.native_cards = native;
+            req.settings["thinking"] = json!({"deepseek-free":saved});
             drive_turn(req, |model, _, system, _, options| {
                 assert_eq!(model, "deepseek-free");
                 assert_eq!(options.thinking, enabled);

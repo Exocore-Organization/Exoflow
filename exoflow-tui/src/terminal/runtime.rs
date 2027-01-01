@@ -50,6 +50,7 @@ impl Driver {
             .map(str::to_owned);
         let mut app = App::new(load_username(), None, id, false, false);
         app.native_cards = true;
+        app.thinking = Some(true);
         if app.username.is_empty() {
             app.screen = Screen::OnboardingUsername
         }

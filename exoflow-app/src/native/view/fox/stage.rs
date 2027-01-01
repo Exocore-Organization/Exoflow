@@ -83,6 +83,7 @@ impl Pet {
         c: Colors,
         area: Rect,
         label: Option<&str>,
+        enabled: bool,
         paused: bool,
         started: Option<std::time::Instant>,
     ) -> (f32, bool) {
@@ -118,6 +119,27 @@ impl Pet {
             let thinking = active && !paused && label != Some("Waiting for you");
             self.react(response, now, thinking);
             self.paint(ui, r, c, thinking, now, focused);
+        }
+        if enabled && !active {
+            let h = if visible { size.max(30.) } else { 30. };
+            let x = if visible {
+                left + (width - size - 10.) * self.style.position
+            } else {
+                left
+            };
+            let at = if !visible {
+                left
+            } else if x + size + 118. <= area.right() {
+                x + size + 6.
+            } else {
+                (x - 112.).max(left)
+            };
+            let badge = Rect::from_min_size(pos2(at, bottom - h / 2. - 14.), vec2(106., 28.));
+            ui.painter().rect_filled(badge, 14, c.glass);
+            ui.painter()
+                .circle_filled(badge.left_center() + vec2(12., 0.), 3., c.accent);
+            center_text(ui, left_pad(badge, 13.), "Thinking on", medium(13.), c.text);
+            return (h + 10., false);
         }
         let mut toggle = false;
         if let Some(label) = label {

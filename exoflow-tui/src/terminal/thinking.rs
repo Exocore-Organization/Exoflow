@@ -13,6 +13,13 @@ pub(super) fn mode(model: &str, protocol: Option<Protocol>, settings: &Value) ->
 
 impl App {
     pub(super) fn thinking_command(&mut self, arg: &str) {
+        if self.native_cards {
+            self.thinking = Some(true);
+            self.push_info(
+                "Thinking is always on in the app. Use /effort to adjust supported models.".into(),
+            );
+            return;
+        }
         if self.thinking.is_none() {
             self.push_info("Select a model first.".into());
             return;

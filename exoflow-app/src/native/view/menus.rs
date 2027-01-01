@@ -85,16 +85,7 @@ pub(super) fn quick(app: &mut Native, ui: &mut Ui, c: Colors, screen: Rect) {
             for (glyph, label, cmd, value) in [
                 ("\u{e65f}", "More models", "/models", ""),
                 ("\u{f06c}", "Subagents", "/subagents", ""),
-                (
-                    "\u{e3a1}",
-                    "Thinking",
-                    "/thinking",
-                    if app.state["thinking"] == false {
-                        "Off"
-                    } else {
-                        "On"
-                    },
-                ),
+                ("\u{e3a1}", "ExoLlmAI", "/models exollmai", ""),
                 ("\u{ea0b}", "Reasoning effort", "/effort", ""),
                 ("\u{e8d4}", "Mode", "", if plan { "Plan" } else { "Agent" }),
             ] {
@@ -104,7 +95,9 @@ pub(super) fn quick(app: &mut Native, ui: &mut Ui, c: Colors, screen: Rect) {
                 ui.painter()
                     .hline(r.x_range(), r.top(), Stroke::new(1., c.border));
                 if button(ui, row, label, C::TRANSPARENT, C::TRANSPARENT, 18).clicked() {
-                    if !cmd.is_empty() {
+                    if cmd == "/models exollmai" {
+                        app.view.page = Page::ExoLlmAI;
+                    } else if !cmd.is_empty() {
                         command(app, cmd)
                     } else if app.dispatch(json!({"op":"mode","plan":!plan})) {
                         app.view.page = Page::Chat;

@@ -330,6 +330,7 @@ pub(super) fn transcript(app: &mut Native, ui: &mut Ui, c: Colors) {
         c,
         area,
         (state["running"] == true).then(|| activity(state)),
+        state["thinking"] == true,
         paused,
         app.view.started,
     );

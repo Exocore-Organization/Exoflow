@@ -397,6 +397,24 @@ fn notices_expand_and_dismiss_without_entering_the_conversation() {
 }
 
 #[test]
+fn idle_thinking_and_exollmai_are_visible_on_mobile() {
+    let mut s = Session::new();
+    s.size = vec2(360., 806.);
+    s.state["thinking"] = json!(true);
+    s.shows("Thinking on");
+    s.click_local(130., 30.);
+    s.tap("ExoLlmAI");
+    s.shows("Hosted instance");
+    s.view.provider_url = "https://example.org".into();
+    s.render(vec![]);
+    let pos = s.targets.iter().find(|(v, _)| v == "Connect").unwrap().1;
+    assert_eq!(
+        s.click(pos.x, pos.y),
+        Some(json!({"op":"prompt","text":"/models exollmai https://example.org"}))
+    );
+}
+
+#[test]
 fn options_offers_attachments_permissions_and_settings() {
     let mut s = Session::new();
     s.render(vec![]);

@@ -299,6 +299,7 @@ pub(super) fn overlay(app: &mut Native, ui: &mut Ui, c: Colors, screen: Rect) {
     let inner = &mut child(panel, r.shrink2(vec2(18., 14.)), "sheet");
     let title = match page {
         Page::Models => "Models",
+        Page::ExoLlmAI => "ExoLlmAI",
         _ => "Options",
     };
     if heading(inner, c, title) {
@@ -310,6 +311,7 @@ pub(super) fn overlay(app: &mut Native, ui: &mut Ui, c: Colors, screen: Rect) {
         .id_salt(title)
         .show(inner, |ui| match page {
             Page::Models => models(app, ui, c),
+            Page::ExoLlmAI => exollmai(app, ui, c),
             Page::Options => {
                 if row(ui, c, "Attach text or code files", "\u{e226}", false) {
                     app.view.page = Page::Workspace;
@@ -344,7 +346,43 @@ pub(super) fn heading(ui: &mut Ui, c: Colors, title: &str) -> bool {
     let close = Rect::from_center_size(pos2(r.right() - 20., r.center().y), Vec2::splat(40.));
     icon_button(ui, close, "Close", "\u{e5cd}", c.muted, c.glass, c.border).clicked()
 }
+fn exollmai(app: &mut Native, ui: &mut Ui, c: Colors) {
+    if row(ui, c, "Local instance", "\u{e30a}", false) {
+        command(app, "/models exollmai");
+        return;
+    }
+    ui.add_space(8.);
+    ui.label(RichText::new("Hosted instance").font(medium(15.)));
+    ui.label(
+        RichText::new("Enter the server URL only. If a key is needed, you’ll be asked separately.")
+            .color(c.muted),
+    );
+    ui.add(
+        TextEdit::singleline(&mut app.view.provider_url)
+            .hint_text("https://example.org")
+            .desired_width(ui.available_width())
+            .char_limit(512),
+    );
+    let url = app.view.provider_url.trim();
+    let valid = !url.contains(char::is_whitespace)
+        && !url.contains(['@', '?', '#', '\\'])
+        && reqwest::Url::parse(url).is_ok_and(|u| u.scheme() == "https" && u.host().is_some());
+    if !valid && !url.is_empty() {
+        ui.label("Enter an HTTPS server URL without credentials or a query.");
+    }
+    if ui
+        .add_enabled_ui(valid, |ui| row(ui, c, "Connect", "\u{e5c8}", false))
+        .inner
+    {
+        let cmd = format!("/models exollmai {url}");
+        command(app, &cmd);
+    }
+}
 fn models(app: &mut Native, ui: &mut Ui, c: Colors) {
+    if row(ui, c, "ExoLlmAI", "\u{e3a1}", false) {
+        app.view.page = Page::ExoLlmAI;
+        return;
+    }
     ui.add(
         TextEdit::singleline(&mut app.view.model_query)
             .hint_text("Search models")
