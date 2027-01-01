@@ -12,15 +12,53 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
+fn prepare_directory(root: &Path, dir: &Path) -> Result<()> {
+    use std::{io::ErrorKind, path::Component};
+    let mut path = root.to_path_buf();
+    require(
+        root.is_absolute() && root.symlink_metadata()?.is_dir(),
+        "Unsafe update storage root",
+    )?;
+    for part in dir.strip_prefix(root)?.components() {
+        let Component::Normal(name) = part else {
+            return Err("Unsafe update storage component".into());
+        };
+        path.push(name);
+        if let Err(e) = path.symlink_metadata() {
+            if e.kind() != ErrorKind::NotFound {
+                return Err(e.into());
+            }
+            if let Err(create) = fs::create_dir(&path)
+                && create.kind() != ErrorKind::AlreadyExists
+            {
+                return Err(create.into());
+            }
+        }
+        require(
+            path.symlink_metadata()?.is_dir(),
+            "Unsafe update storage path",
+        )?;
+    }
+    Ok(())
+}
+
 pub(crate) fn lock(dir: &Path) -> Result<File> {
     require(
         dir.is_absolute(),
         "Private update storage must be an absolute path",
     )?;
-    fs::create_dir_all(dir)?;
-    for p in dir.ancestors() {
-        require(p.symlink_metadata()?.is_dir(), "Unsafe update storage path")?;
-    }
+    // Android supplies HOME from Context.getFilesDir(). System-managed
+    // ancestors above it may be aliases or inaccessible to the app UID.
+    #[cfg(target_os = "android")]
+    let root = PathBuf::from(std::env::var_os("HOME").ok_or("Missing Android files directory")?);
+    #[cfg(target_os = "android")]
+    require(
+        dir == root.join("runtime/updates"),
+        "Unexpected Android update directory",
+    )?;
+    #[cfg(not(target_os = "android"))]
+    let root = dir.ancestors().last().ok_or("Invalid update directory")?;
+    prepare_directory(root.as_ref(), dir)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -57,6 +95,9 @@ impl Installation {
         }
     }
     pub fn detect(dir: &Path, android: Android) -> Result<Self> {
+        #[cfg(target_os = "android")]
+        let exe = PathBuf::new(); // Package identity comes from Android, not app_process.
+        #[cfg(not(target_os = "android"))]
         let exe = std::env::current_exe()?;
         let app = exe.file_stem().and_then(|s| s.to_str()) == Some("exoflow-app");
         let profile = if app { "app" } else { "tui" };
@@ -112,10 +153,10 @@ impl Installation {
         http: &reqwest::Client,
         m: &Manifest,
         path: &Path,
-        full: bool,
+        selected: Option<&Delta>,
     ) -> Result<()> {
         worker.active()?;
-        let selected = if full { None } else { self.patch(m) };
+
         let blob = selected.map_or(&m.package, |d| &d.patch);
         let partial = worker.dir.join(format!("{}.part", blob.sha256));
         worker.progress("Downloading", 0, blob.size);
@@ -275,4 +316,26 @@ pub(crate) fn apply(
     )?;
     temp.persist(out)?;
     Ok(())
+}
+
+#[cfg(all(test, unix))]
+#[test]
+fn android_files_root_allows_system_alias_but_rejects_child_links() {
+    use std::os::unix::fs::symlink;
+    let tmp = tempfile::tempdir().unwrap();
+    let real = tmp.path().join("data");
+    fs::create_dir_all(real.join("pkg/files")).unwrap();
+    let alias = tmp.path().join("user0");
+    symlink(&real, &alias).unwrap();
+    let root = alias.join("pkg/files");
+    let dir = root.join("runtime/updates");
+    prepare_directory(&root, &dir).unwrap();
+    prepare_directory(&root, &dir).unwrap();
+    assert!(dir.is_dir());
+    assert!(prepare_directory(tmp.path(), &dir).is_err());
+    fs::remove_dir_all(root.join("runtime")).unwrap();
+    symlink(tmp.path(), root.join("runtime")).unwrap();
+    assert!(prepare_directory(&root, &dir).is_err());
+    assert!(!tmp.path().join("updates").exists());
+    assert!(prepare_directory(&root, &root.join("../escape")).is_err());
 }

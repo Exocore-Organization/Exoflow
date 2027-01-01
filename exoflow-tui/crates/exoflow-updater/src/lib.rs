@@ -236,20 +236,21 @@ impl Inner {
         )?;
         let path = self.dir.join(install.target.asset_name(&record.version));
         if !matches_file(&path, record.package.size, &record.package.sha256) {
-            let cost = if approved.delta {
-                install
-                    .patch(&record)
-                    .ok_or("Base changed. Check again or choose the full package.")?
-                    .patch
-                    .size
+            // Bind the transfer to the approved delta. If the base changes,
+            // never silently switch to a larger download.
+            let selected = if approved.delta {
+                Some(
+                    install
+                        .patch(&record)
+                        .ok_or("Base changed. Check again or choose the full package.")?,
+                )
             } else {
-                record.package.size
+                None
             };
+            let cost = selected.map_or(record.package.size, |d| d.patch.size);
             require(cost == approved.download, "Package changed. Check again.")?;
             let http = network::client()?;
-            install
-                .stage(self, &http, &record, &path, !approved.delta)
-                .await?;
+            install.stage(self, &http, &record, &path, selected).await?;
             self.state().status.ready = Some(path.clone());
         }
         self.active()?;
@@ -327,8 +328,13 @@ impl Inner {
         atomic(&install.signed, &envelope)?;
         let path = self.offer(&install, &manifest, release.notes(), action == "full");
         if matches!(action, "download" | "full") && self.state().status.ready.is_none() {
+            let selected = if action == "full" {
+                None
+            } else {
+                install.patch(&manifest)
+            };
             install
-                .stage(self, &http, &manifest, &path, action == "full")
+                .stage(self, &http, &manifest, &path, selected)
                 .await?;
             self.state().status.ready = Some(path);
         }

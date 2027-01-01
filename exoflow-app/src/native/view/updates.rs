@@ -178,7 +178,14 @@ fn offer_panel(ui: &mut Ui, c: Colors, controller: &Controller, status: &Status,
                 .font(font(13.))
                 .color(c.muted),
         );
-        if action(ui, c, "Update", true) {
+        let label = if status.ready.is_some() {
+            "Install verified update".to_owned()
+        } else if offer.delta {
+            format!("Update with patch · {}", size(offer.download))
+        } else {
+            format!("Update · {}", size(offer.download))
+        };
+        if action(ui, c, &label, true) {
             controller.apply_offer(offer);
         }
         if status.ready.is_none() {
@@ -288,12 +295,12 @@ pub(super) fn show(app: &mut Native<'_>, ui: &mut Ui, c: Colors) {
     }
     panel(ui, c, |ui| {
         ui.label(
-            RichText::new("Verified downloads")
+            RichText::new("Delta updates")
                 .font(medium(16.))
                 .color(c.text),
         );
         let label = if option_env!("EXOFLOW_RELEASE_PUBLIC_KEY").is_some() {
-            "ExoFlow prefers a smaller patch if the installed package matches the signed base. Installation always requires your approval."
+            "Automatic · When your installed version matches, ExoFlow offers the smaller patch first. Review the download size before updating."
         } else {
             "This build can check release versions. Downloads need a build with the official release verification key."
         };

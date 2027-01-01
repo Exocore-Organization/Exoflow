@@ -88,3 +88,17 @@ cargo test --locked -p exoflow-updater live_official_release_check -- --ignored 
 ```
 
 The local Linux trial used a disposable key and a synthetic change from 13,946,720 to 13,946,740 bytes. The 63,221-byte patch reconstructed the target and verification rejected changed bytes. Eight offline tests passed. A separate live metadata check observed `v0.1.0`. No production key was configured, no release was published and no production installer was run. End-to-end signed release delivery, platform installer failure recovery and physical Android testing remain release checks.
+
+## Android storage and offline recovery (0.1.2)
+
+The app initializes HOME from Android's private files directory. For updates the native client checks that exact directory, runtime and updates without walking through OS-managed aliases above the sandbox. Symlinks below the root and non-file lock entries are rejected. A delta approval binds the transfer to the selected patch. Changed base bytes fail verification.
+
+For old clients with no verification key or a blocked storage check, choose the signed **ExoFlow Patch** APK for the exact build shown in About. Keep the original app installed. Open the helper and save the reconstructed APK locally with the system file picker. Install that APK over the existing app, then remove the helper. No extra download or broad storage permission is required. The helper refuses a different base hash or split installation.
+
+For maintainers, first verify the signed bundle using update-release.sh. With the Android release signing environment configured, run from the repository root on Linux
+
+```sh
+exoflow-app/scripts/android-patch.sh "$BASE_APK" "$TARGET_APK" "$VERIFIED_DELTA" "$OUTPUT_APK"
+```
+
+The helper embeds one patch in its Rust library and uses the updater's existing delta decoder. Its build checks both APK certificates and exercises the same Rust function on the build host to compare every reconstructed byte before signing. Only publish it alongside the corresponding signed target and checksums.
