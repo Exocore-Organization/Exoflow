@@ -6,7 +6,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[derive(Default)]
 pub(super) struct Preferences {
     path: Option<PathBuf>,
     modern: bool,
@@ -16,6 +15,20 @@ pub(super) struct Preferences {
     pub(super) color: u8,
     pub(super) custom: Option<u32>,
 }
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            path: None,
+            modern: true,
+            syntax: None,
+            error: false,
+            icons: 0,
+            color: 0,
+            custom: None,
+        }
+    }
+}
+
 impl Preferences {
     pub(super) fn load(&mut self, root: &Path) {
         if self.path.is_some() {
@@ -41,7 +54,7 @@ impl Preferences {
                 .as_u64()
                 .filter(|n| *n <= 0xffffff)
                 .map(|n| n as u32);
-            self.modern = data["style"] == "2027";
+            self.modern = data["style"] != "original";
             self.syntax = data["syntax"].as_u64().filter(|v| *v <= 28);
         }
         self.path = Some(path);
@@ -207,11 +220,29 @@ pub(super) fn chooser(app: &mut Native, ui: &mut Ui, c: Colors) {
 mod tests {
     use super::*;
     #[test]
+    fn missing_style_uses_2027_without_overwriting_other_preferences() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join("appearance.json"),
+            r#"{"version":1,"syntax":7}"#,
+        )
+        .unwrap();
+        let mut prefs = Preferences::default();
+        prefs.load(dir.path());
+        assert!(prefs.modern);
+        assert_eq!(prefs.syntax, Some(7));
+    }
+
+    #[test]
     fn independent_preferences_roundtrip() {
         let dir = tempfile::tempdir().unwrap();
         let mut p = Preferences::default();
         p.load(dir.path());
-        assert!(!p.modern);
+        assert_eq!(p.palette_name(), "2027");
+        p.persist(false, None).unwrap();
+        let mut original = Preferences::default();
+        original.load(dir.path());
+        assert_eq!(original.palette_name(), "Original");
         p.persist(true, Some(17)).unwrap();
         let mut q = Preferences::default();
         q.load(dir.path());
