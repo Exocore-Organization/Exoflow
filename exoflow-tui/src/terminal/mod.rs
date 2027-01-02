@@ -3070,8 +3070,63 @@ impl App {
             self.push_error(error);
             return;
         }
-        self.queue_paused = false;
         self.record_prompt(input);
+        self.launch_recorded_turn();
+    }
+
+    fn edit_turn(&mut self, id: u64, input: String) -> Result<(), String> {
+        if self.is_loading
+            || !self.queued.is_empty()
+            || self.validation.is_some()
+            || self.pending_permission.is_some()
+            || input.trim_start().starts_with('/')
+            || self.model.is_empty()
+            || !get_models().contains(&self.model)
+        {
+            return Err("Finish the active task and select a model before editing.".into());
+        }
+        let index = self
+            .messages
+            .iter()
+            .position(|m| m.id == id && m.role == MessageRole::User)
+            .ok_or("That message is no longer visible.")?;
+        let offset = self.messages[index + 1..]
+            .iter()
+            .filter(|m| m.role == MessageRole::User)
+            .count();
+        let (cut, old) = self
+            .history
+            .iter()
+            .enumerate()
+            .rev()
+            .filter(|(_, m)| m["role"] == "user" && !session::internal(m))
+            .nth(offset)
+            .ok_or("This message was compacted. Restore its checkpoint before editing.")?;
+        if old["content"] != self.messages[index].text {
+            return Err("Conversation changed. Reopen the message.".into());
+        }
+        self.shared.begin(&self.session_id)?;
+        if let Err(e) = self.checkpoint_history(self.history.clone()) {
+            self.shared.finish();
+            return Err(e);
+        }
+        // Regenerate only from the selected turn. The original remains recoverable.
+        self.history.truncate(cut);
+        self.history.push(json!({"role":"user","content":input}));
+        for m in self.messages.drain(index + 1..) {
+            self.activity.groups.remove(&m.id);
+            self.compactions.remove(&m.id);
+        }
+        self.messages[index].text = input;
+        self.messages[index].revision += 1;
+        self.activity.dirty();
+        self.render_cache.retain_messages(&self.messages);
+        self.launch_recorded_turn();
+        Ok(())
+    }
+
+    fn launch_recorded_turn(&mut self) {
+        self.queue_paused = false;
         self.is_loading = true;
         self.working_since = Some(Instant::now());
         self.run_started = Instant::now();

@@ -612,6 +612,8 @@ fn full_access_requires_explicit_selection_and_effort_dispatches_to_host() {
     let mut s = Session::new();
     s.state["effort"] =
         json!({"profile":true,"levels":["low","medium","high","xhigh","max"],"selected":"xhigh"});
+    s.render(vec![]);
+    s.click_local(310., 808.);
     s.shows("XHigh");
     let (_, p) = s.targets.iter().find(|(t, _)| t == "XHigh").unwrap();
     assert_eq!(
@@ -779,6 +781,11 @@ fn pet_shortcut_preserves_chat_and_opens_without_dispatch() {
         s.size.x = width;
         s.state["effort"] = json!({"levels":["medium"],"selected":"medium"});
         s.state["running"] = json!(true);
+        if width < 540. {
+            let labels = s.render(vec![]).1;
+            assert!(!labels.iter().any(|v| v == "Medium"));
+            s.click_local(width - 79., 808.);
+        }
         s.shows("Medium");
         s.view.attachments.push("notes.md".into());
         s.view.text = "draft".into();
@@ -1013,4 +1020,28 @@ fn thinking_timeline_is_local_and_keeps_expanded_steps() {
     s.shows("Check local time.");
     s.shows("405 ms");
     s.shows("Hi!");
+}
+
+#[test]
+fn compact_composer_preserves_spaces_and_targets_the_original_turn() {
+    let mut s = Session::new();
+    s.render(vec![]);
+    s.view.input_focus = true;
+    s.view.text = "keep".into();
+    s.view.editing = Some(1);
+    s.render(vec![]);
+    assert!(s.key(Key::Space).is_none());
+    assert!(s.render(vec![Event::Text(" typing".into())]).0.is_none());
+    assert_eq!(s.view.text, "keep typing");
+    s.click_local(310., 808.);
+    assert!(s.view.shortcuts_open);
+    s.click_local(310., 808.);
+    assert!(!s.view.shortcuts_open);
+    assert_eq!(
+        s.click(355., 808.),
+        Some(
+            json!({"op":"edit_prompt","message":1,"session":"isolated","text":"keep typing","files":[]})
+        )
+    );
+    assert!(s.view.editing.is_none());
 }

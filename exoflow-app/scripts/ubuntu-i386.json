@@ -1,0 +1,94 @@
+{
+  "libc6": [
+    "pool/main/g/glibc/libc6_2.39-0ubuntu8.14_i386.deb",
+    "f9d837cf866303383be301551e771015aaae93a3fadca13a165f3f3bc8dcd990"
+  ],
+  "libgcc-s1": [
+    "pool/main/g/gcc-14/libgcc-s1_14.2.0-4ubuntu2~24.04.2_i386.deb",
+    "4bbef9e4b54e452c83c79b7c20c10bc93f063a30150b29b5717e811a8d1b8a2f"
+  ],
+  "bash": [
+    "pool/main/b/bash/bash_5.2.21-2ubuntu4_i386.deb",
+    "f1e68b898f37325c94798b4e02fdcbe1c24995c4c2680dbc46d33fc843f3486f"
+  ],
+  "coreutils": [
+    "pool/main/c/coreutils/coreutils_9.4-3ubuntu6.3_i386.deb",
+    "eacdfd4cab275ee1105d5d5436d2a2723d7a3e9800af06e677090750fdca177f"
+  ],
+  "libtinfo6": [
+    "pool/main/n/ncurses/libtinfo6_6.4+20240113-1ubuntu2.2_i386.deb",
+    "1fdac8de555caa978d471dbe319fc580e99eea50b04f7bf561bf4b540abdf3a5"
+  ],
+  "libacl1": [
+    "pool/main/a/acl/libacl1_2.3.2-1build1.1_i386.deb",
+    "cea433cef1794564f07cdc07de4bf56f7fcdb9ebb3ceb2592dd89002181e0795"
+  ],
+  "libattr1": [
+    "pool/main/a/attr/libattr1_2.5.2-1ubuntu0.1_i386.deb",
+    "9ab2dded069e27b224ab2b423b30b153a76ffe2a25d8c6e19cdd3067320f1240"
+  ],
+  "libselinux1": [
+    "pool/main/libs/libselinux/libselinux1_3.5-2ubuntu2.1_i386.deb",
+    "1a12a6e1530758b03aa30d1565cff2d643e6f157ce00612f5a002a158f621915"
+  ],
+  "libpcre2-8-0": [
+    "pool/main/p/pcre2/libpcre2-8-0_10.42-4ubuntu2.2_i386.deb",
+    "1fef09718d04e9da431c694d1667130e4fb957b3d247778c38362d3f4ffe52db"
+  ],
+  "libcap2": [
+    "pool/main/libc/libcap2/libcap2_2.66-5ubuntu2.4_i386.deb",
+    "9395559b5cde4a8201c15b157e223fe8d7cba3ddf014df4b7a188d9c3b0e5066"
+  ],
+  "libgmp10": [
+    "pool/main/g/gmp/libgmp10_6.3.0+dfsg-2ubuntu6.1_i386.deb",
+    "4a2e46c92bae850790c5983b159e6bf8919eea0ad5197c0ea532609305f9636e"
+  ],
+  "libcrypt1": [
+    "pool/main/libx/libxcrypt/libcrypt1_4.4.36-4build1_i386.deb",
+    "f5da32cc8d416faf2de045917448a272dbba1896b5e244577edb92cb24f42292"
+  ],
+  "libstdc++6": [
+    "pool/main/g/gcc-14/libstdc++6_14.2.0-4ubuntu2~24.04.2_i386.deb",
+    "5cf96c15c23905166f732b95824b2f53e0223379b148b9bcfd377c95b3fc0d97"
+  ],
+  "tar": [
+    "pool/main/t/tar/tar_1.35+dfsg-3ubuntu0.5_i386.deb",
+    "0f1366b0a5efed5a78a23af746c64794543550af8dc6d54454d4cd3abc9b74ab"
+  ],
+  "grep": [
+    "pool/main/g/grep/grep_3.11-4build1_i386.deb",
+    "51ee19f3ea1766e7c4e1f736980da3778e150c65c7464b59bf6b61e5a3bde8f0"
+  ],
+  "sed": [
+    "pool/main/s/sed/sed_4.9-2ubuntu0.24.04.1_i386.deb",
+    "8a3e08eb17cf2d166645514a15628e09d5157d68d62b5c806b6e091caef5f6b7"
+  ],
+  "findutils": [
+    "pool/main/f/findutils/findutils_4.9.0-5build1_i386.deb",
+    "315825319fad596a67bb1ef1b8353cb55804397e753630aae1e7b29b0a62908e"
+  ],
+  "gzip": [
+    "pool/main/g/gzip/gzip_1.12-1ubuntu3.2_i386.deb",
+    "f7e529977a6638df29e0a081cdf895fbb37f014b96d197305c481e54af34d009"
+  ],
+  "libpcre2-posix3": [
+    "pool/main/p/pcre2/libpcre2-posix3_10.42-4ubuntu2.2_i386.deb",
+    "0e2e636dcb79b3491bd9e234665a2aed6fedae042911faf146859555bd551fcd"
+  ],
+  "zlib1g": [
+    "pool/main/z/zlib/zlib1g_1.3.dfsg-3.1ubuntu2.3_i386.deb",
+    "0675f5b5e450f05d6b76fe56012e6159acf13ecd5ae467b140b374386f34e1f6"
+  ],
+  "diffutils": [
+    "pool/main/d/diffutils/diffutils_3.10-1ubuntu0.1_i386.deb",
+    "d8531cfe04549b84263e1a7082298b6a6a595ba100ce82fecd0602b0dd0e8b15"
+  ],
+  "dash": [
+    "pool/main/d/dash/dash_0.5.12-6ubuntu5_i386.deb",
+    "9e6dc9323dcaf62e1619daf72133b3eaeafdeff03db86a0c94c765d1423ac68a"
+  ],
+  "base-files": [
+    "pool/main/b/base-files/base-files_13ubuntu10.5_i386.deb",
+    "56b6087005ffb370be7cb134f8ddafadf7672eb69bc4eb66357140a4a63fb1ec"
+  ]
+}

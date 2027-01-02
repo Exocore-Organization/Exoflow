@@ -186,7 +186,7 @@ impl Driver {
             return Err("Respond to the permission request first.".into());
         }
         match op {
-            "prompt" => {
+            "prompt" | "edit_prompt" => {
                 if text.len() > 65536 || text.contains('\0') {
                     return Err("Invalid prompt or over 64 KiB.".into());
                 }
@@ -213,7 +213,15 @@ impl Driver {
                 if prompt.trim().is_empty() {
                     return Err("Enter a prompt.".into());
                 }
-                a.submit(prompt);
+                if op == "edit_prompt" {
+                    if msg["session"] != a.session_id {
+                        return Err("Conversation changed. Review the message again.".into());
+                    }
+                    let id = msg["message"].as_u64().ok_or("Select a message.")?;
+                    a.edit_turn(id, prompt)?;
+                } else {
+                    a.submit(prompt);
+                }
             }
             "new" => a.new_chat(),
             "trash_file" | "undo_trash" => return self.change_file(msg),

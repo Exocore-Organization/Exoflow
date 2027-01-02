@@ -283,7 +283,7 @@ impl Worker {
             }
             let poll = data["op"] == "state";
             let draft = || {
-                if data["op"] == "prompt" {
+                if matches!(data["op"].as_str(), Some("prompt" | "edit_prompt")) {
                     data["text"].as_str().map(str::to_owned)
                 } else {
                     None
@@ -475,7 +475,7 @@ impl Client {
             || self.busy
             || self.tx.try_send(Action::Request(command.clone())).is_err()
         {
-            if command["op"] == "prompt" {
+            if matches!(command["op"].as_str(), Some("prompt" | "edit_prompt")) {
                 self.draft = command["text"].as_str().map(str::to_owned)
             }
             self.status = "Wait for the local TUI.".into();

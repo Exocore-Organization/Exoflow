@@ -10,10 +10,14 @@ dist="$PWD/target/dist/split"
 mkdir -p "$dist"
 case $profile in tui) bins=(exoflow-tui);; app) bins=(exoflow-app);;both) bins=(exoflow-tui exoflow-app);; *) exit 2;;esac
 if [[ $platform == windows ]];then
-    out="$dist/windows-x86_64-$profile-v$version"
+    case "$root" in
+        */i686-pc-windows-gnu/release) arch=x86; pe='PE32 .*Intel (i386|80386)';;
+        *) arch=x86_64; pe='PE32[+].*x86-64';;
+    esac
+    out="$dist/windows-$arch-$profile-v$version"
     mkdir -p "$out"
     for bin in "${bins[@]}";do
-        file "$root/$bin.exe" |grep -q 'PE32+.*x86-64'
+        file "$root/$bin.exe" |grep -Eq "$pe"
         install -m 755 "$root/$bin.exe" "$out/"
     done
     if [[ $profile != tui ]];then install -m 644 exoflow-app/assets/fonts/*.LICENSE "$out/";fi

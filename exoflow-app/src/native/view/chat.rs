@@ -60,7 +60,7 @@ fn apply_action(app: &mut Native, ui: &Ui, action: UserAction, message: &str) {
             app.view.text = message.to_owned();
             app.view.input_focus = true;
             app.view.suggestion_selected = 0;
-            app.view.notice = "Edit and send as a new message.".into();
+            app.view.notice.clear();
         }
     }
 }
@@ -543,7 +543,7 @@ pub(super) fn transcript(app: &mut Native, ui: &mut Ui, c: Colors) {
                             if let Some(choice) =
                                 user_bubble(ui, c, message, id, &mut cache.actions)
                             {
-                                action = Some((choice, message));
+                                action = Some((choice, message, id));
                             }
                             if let Some(other) = previous
                                 && previous != cache.actions
@@ -651,7 +651,16 @@ pub(super) fn transcript(app: &mut Native, ui: &mut Ui, c: Colors) {
             app.view.notice = "Shorten the answers to fit a message.".into();
         }
     }
-    if let Some((choice, message)) = action {
+    if let Some((choice, message, id)) = action {
+        if matches!(choice, UserAction::Edit) {
+            if app.state["running"] == true {
+                app.view.notice = "Stop the running turn before editing.".into();
+                return;
+            }
+            if app.view.text.is_empty() && app.view.attachments.is_empty() {
+                app.view.editing = Some(id);
+            }
+        }
         apply_action(app, ui, choice, message);
     }
     if change_pause {
@@ -664,6 +673,10 @@ pub(super) fn transcript(app: &mut Native, ui: &mut Ui, c: Colors) {
 
 fn submit(app: &mut Native) {
     let prompt = app.view.text.trim();
+    if app.view.editing.is_some() && (prompt.starts_with('/') || app.state["running"] == true) {
+        app.view.notice = "Edit a text message while the agent is idle.".into();
+        return;
+    }
     if !app.view.attachments.is_empty() && prompt.starts_with('/') {
         app.view.notice = "Remove attachments before running a slash command.".into();
         return;
@@ -696,7 +709,14 @@ fn submit(app: &mut Native) {
         app.view.notice = "Shorten the prompt to fit 64 KiB.".into();
         return;
     }
-    if app.dispatch(json!({"op":"prompt","text":prompt,"files":app.view.attachments})) {
+    let mut request = json!({"op":"prompt","text":prompt,"files":app.view.attachments});
+    if let Some(id) = app.view.editing {
+        request["op"] = json!("edit_prompt");
+        request["message"] = json!(id);
+        request["session"] = app.state["session"].clone();
+    }
+    if app.dispatch(request) {
+        app.view.editing = None;
         app.view.attachments.clear();
         app.view.heights.reference = Default::default();
         app.view.text.clear();
@@ -824,6 +844,26 @@ fn suggestions(
 pub(super) fn compose(app: &mut Native, ui: &mut Ui, c: Colors, area: Rect) {
     let enabled = ui.is_enabled();
     let mut composer = area.shrink2(vec2(8., 8.));
+    if app.view.editing.is_some() {
+        let strip = section(composer, 0., 34.);
+        let cancel = Rect::from_min_max(strip.right_top() - vec2(72., 0.), strip.max);
+        let label = Rect::from_min_max(strip.min, strip.max - vec2(75., 0.));
+        line(
+            ui,
+            label,
+            "Edit · replaces later replies",
+            medium(13.),
+            c.accent,
+        );
+        if button(ui, cancel, "Cancel edit", c.glass, c.border, 15).clicked() {
+            app.view.editing = None;
+            app.view.text.clear();
+            app.view.attachments.clear();
+            return;
+        }
+        center_text(ui, cancel, "Cancel", medium(13.), c.text);
+        composer.min.y += 36.;
+    }
     if !app.view.attachments.is_empty() {
         let rect = section(composer, 0., 38.);
         let mut target = None;
@@ -893,67 +933,89 @@ pub(super) fn compose(app: &mut Native, ui: &mut Ui, c: Colors, area: Rect) {
         }
     }
     let mut end = right.left();
-    let effort = &app.state["effort"];
-    let show_effort = !rows(effort, "levels").is_empty() && composer.width() >= 245.;
-    if !pet_mode && composer.width() >= if show_effort { 360. } else { 280. } {
-        let clip = right.translate(vec2(-radius - 4., 0.));
+    let compact = composer.width() < 540.;
+    if compact {
+        let toggle = right.translate(vec2(-radius - 4., 0.));
+        let open = app.view.shortcuts_open;
         if icon_button(
             ui,
-            clip,
-            "Attach workspace files",
-            "\u{e226}",
+            toggle,
+            "Toggle shortcuts",
+            if open { "\u{e5cc}" } else { "\u{e5cb}" },
             c.text,
-            mix(c.glass, c.text, 0.07),
+            c.glass,
             C::TRANSPARENT,
         )
         .clicked()
         {
-            app.view.page = Page::Workspace;
+            app.view.shortcuts_open = !open;
+            app.view.input_focus = true;
         }
-        end = clip.left();
+        end = toggle.left();
     }
-    if show_effort {
-        let label = match text(effort, "selected") {
-            "low" => "Low",
-            "medium" => "Medium",
-            "high" => "High",
-            "xhigh" => "XHigh",
-            "max" => "Max",
-            _ => "Effort",
-        };
-        let r = Rect::from_center_size(pos2(end - 37., composer.center().y), vec2(66., 34.));
-        let response = button(
-            ui,
-            r,
-            "Reasoning effort",
-            mix(c.glass, c.text, 0.06),
-            c.border,
-            17,
-        );
-        center_text(ui, r, label, medium(12.), c.text);
-        let help = if effort["profile"] == true {
-            "Effort · agent behavior profile"
-        } else {
-            "Model reasoning effort"
-        };
-        if response.on_hover_text(help).clicked() {
-            command(app, "/effort");
+    if !compact || app.view.shortcuts_open {
+        let effort = &app.state["effort"];
+        let show_effort = !rows(effort, "levels").is_empty() && end - left.right() >= 151.;
+        if !compact && !pet_mode && composer.width() >= if show_effort { 360. } else { 280. } {
+            let clip = right.translate(vec2(-radius - 4., 0.));
+            if icon_button(
+                ui,
+                clip,
+                "Attach workspace files",
+                "\u{e226}",
+                c.text,
+                mix(c.glass, c.text, 0.07),
+                C::TRANSPARENT,
+            )
+            .clicked()
+            {
+                app.view.page = Page::Workspace;
+            }
+            end = clip.left();
         }
-        end = r.left();
-    }
-    // Budget from the remaining space so adding the pet never moves Effort or Send.
-    let available = end - left.right() - 17.;
-    if available >= radius + 4. + 78. {
-        let width = if available >= 280. { 116. } else { radius };
-        let pet = Rect::from_center_size(
-            pos2(end - 4. - width / 2., composer.center().y),
-            vec2(width, radius),
-        );
-        if app.view.pet.shortcut(ui, pet, c) {
-            app.view.from_settings = false;
-            app.view.page = Page::Pets;
+        if show_effort {
+            let label = match text(effort, "selected") {
+                "low" => "Low",
+                "medium" => "Medium",
+                "high" => "High",
+                "xhigh" => "XHigh",
+                "max" => "Max",
+                _ => "Effort",
+            };
+            let r = Rect::from_center_size(pos2(end - 37., composer.center().y), vec2(66., 34.));
+            let response = button(
+                ui,
+                r,
+                "Reasoning effort",
+                mix(c.glass, c.text, 0.06),
+                c.border,
+                17,
+            );
+            center_text(ui, r, label, medium(12.), c.text);
+            let help = if effort["profile"] == true {
+                "Effort · agent behavior profile"
+            } else {
+                "Model reasoning effort"
+            };
+            if response.on_hover_text(help).clicked() {
+                command(app, "/effort");
+            }
+            end = r.left();
         }
-        end = pet.left();
+        // Budget from the remaining space so adding the pet never moves Effort or Send.
+        let available = end - left.right() - 17.;
+        if available >= radius + 4. + if compact { 30. } else { 78. } {
+            let width = if available >= 280. { 116. } else { radius };
+            let pet = Rect::from_center_size(
+                pos2(end - 4. - width / 2., composer.center().y),
+                vec2(width, radius),
+            );
+            if app.view.pet.shortcut(ui, pet, c) {
+                app.view.from_settings = false;
+                app.view.page = Page::Pets;
+            }
+            end = pet.left();
+        }
     }
     let r = Rect::from_min_max(
         pos2(left.right() + 10., composer.top() + 5.),
@@ -964,7 +1026,9 @@ pub(super) fn compose(app: &mut Native, ui: &mut Ui, c: Colors, area: Rect) {
     }
     let input_id = ui.make_persistent_id(("composer", text(app.state, "session")));
     let focused = enabled && ui.memory(|m| m.has_focus(input_id));
-    let enter = focused && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
+    let enter = !cfg!(target_os = "android")
+        && focused
+        && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
     let tab = focused && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Tab));
     let reserve = Rect::from_min_max(
         pos2(area.left() + 16., ui.clip_rect().top() + 70.),
@@ -997,7 +1061,11 @@ pub(super) fn compose(app: &mut Native, ui: &mut Ui, c: Colors, area: Rect) {
         .font(font(16.))
         .frame(Frame::NONE)
         .return_key(egui::KeyboardShortcut::new(
-            egui::Modifiers::SHIFT,
+            if cfg!(target_os = "android") {
+                egui::Modifiers::NONE
+            } else {
+                egui::Modifiers::SHIFT
+            },
             egui::Key::Enter,
         ));
     let mut field = child(ui, r, "editor");
@@ -1054,9 +1122,15 @@ pub(super) fn compose(app: &mut Native, ui: &mut Ui, c: Colors, area: Rect) {
             C::TRANSPARENT,
         )
     };
-    if stop && send.clicked() {
+    // Keyboard activation (including IME-generated Space/Enter) is not a tap.
+    let tapped = if cfg!(target_os = "android") {
+        send.clicked_by(egui::PointerButton::Primary)
+    } else {
+        send.clicked()
+    };
+    if stop && tapped {
         app.dispatch(json!({"op":"cancel"}));
-    } else if !complete && (enter || send.clicked()) {
+    } else if !complete && (enter || tapped) {
         submit(app);
     }
 }

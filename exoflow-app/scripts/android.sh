@@ -4,7 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-arm64}" in
   arm64|arm64-v8a) arch=arm64-v8a; target=aarch64-linux-android; clang=aarch64-linux-android;;
-  *) echo 'This Ubuntu image requires arm64' >&2; exit 2;;
+  arm|armeabi-v7a) arch=armeabi-v7a; target=armv7-linux-androideabi; clang=armv7a-linux-androideabi;;
+  x86) arch=x86; target=i686-linux-android; clang=i686-linux-android;;
+  x86_64) arch=x86_64; target=x86_64-linux-android; clang=x86_64-linux-android;;
+  *) echo 'Unsupported Android ABI'  >&2; exit 2;;
 esac
 mode=${2:-debug}
 case "$mode" in
@@ -56,6 +59,9 @@ for f in "$jar" "$bt/aapt2" "$bt/d8" "$llvm/${clang}28-clang" "$bt/zipalign" "$b
          "$bt/core-lambda-stubs.jar" "$llvm/llvm-strip" "$llvm/llvm-readelf" "$llvm/llvm-nm"; do
     test -f "$f" || { echo "Missing Android build dependency $f" >&2; exit 1; }
 done
+if [[ $arch != arm64-v8a ]]; then
+    export "CARGO_TARGET_${vars^^}_RUSTFLAGS=-C link-arg=-Wl,-z,max-page-size=16384"
+fi
 if [[ $step == build ]]; then
     cargo rustc --locked -p exoflow-app --lib --crate-type cdylib --target "$target" "${flags[@]}"
 fi

@@ -180,6 +180,25 @@ fn history_round_trip(client: &mut Channel, sessions: &std::path::Path) {
         request(client, open.clone())["state"]["session"],
         "history-one"
     );
+    for session in ["history-two", "history-one"] {
+        let rejected = request(
+            client,
+            json!({"op":"edit_prompt","session":session,"message":999999,"text":"Wrong turn"}),
+        );
+        assert_eq!(rejected["ok"], false);
+        if session == "history-two" {
+            assert_eq!(
+                rejected["error"],
+                "Conversation changed. Review the message again."
+            );
+        }
+    }
+    let unchanged = request(client, json!({"op":"state"}));
+    assert_eq!(unchanged["state"]["session"], "history-one");
+    assert_eq!(
+        unchanged["state"]["messages"][0]["text"],
+        "Retain this turn"
+    );
     let rename = request(
         client,
         json!({"op":"history","ids":["history-one"],"action":"rename","text":"Renamed"}),

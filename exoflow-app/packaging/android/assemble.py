@@ -9,7 +9,8 @@ import zipfile
 
 work, guest = map(Path, sys.argv[1:3])
 abi, mode = sys.argv[3:5]
-if abi != 'arm64-v8a':
+machines = {"arm64-v8a": (2, 183), "armeabi-v7a": (1, 40), "x86": (1, 3), "x86_64": (2, 62)}
+if abi not in machines:
     raise SystemExit('Unsupported architecture for the Ubuntu payload')
 symbols = (work / 'symbols').read_text().split()
 for name in ('ANativeActivity_onCreate', 'Java_org_exocore_exoflow_MainActivity_refreshRenderer', 'Java_org_exocore_exoflow_MainActivity_viewport',
@@ -52,8 +53,8 @@ for name, path in libraries.items():
         raise SystemExit(f'Unsupported Android library name {name}')
     with path.open('rb') as stream:
         elf = stream.read(20)
-    if not elf.startswith(b'\x7fELF\x02\x01') or elf[18:20] != b'\xb7\x00':
-        raise SystemExit(f'Expected ARM64 ELF in {name}')
+    if elf[:6] != b'\x7fELF' + bytes([machines[abi][0], 1]) or elf[18:20] != bytes([machines[abi][1], 0]):
+        raise SystemExit(f'Expected {abi} ELF in {name}')
 assets = {'ubuntu/manifest.json': meta}
 entries = {}
 for directory in manifest['dirs']:

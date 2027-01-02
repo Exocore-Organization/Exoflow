@@ -25,10 +25,13 @@ if grep -Eiq 'com.termux|RUN_COMMAND' "$scratch/manifest"; then exit 1; fi
 grep -F "launchable-activity: name='org.exocore.exoflow.MainActivity'" "$scratch/badging"
 grep -Fx "minSdkVersion:'28'" "$scratch/badging"
 grep -Fx "targetSdkVersion:'36'" "$scratch/badging"
-grep -Fx "native-code: 'arm64-v8a'" "$scratch/badging"
+abi=$(sed -n "s/^native-code: '\([^']*\)'$/\1/p" "$scratch/badging")
+case "$abi" in arm64-v8a|armeabi-v7a|x86|x86_64) ;; *) exit 1;; esac
+export CHECK_ABI=$abi
 python3 - "$apk" "$scratch/changed.apk" <<'PY'
-import pathlib, shutil, sys, zipfile
+import os, pathlib, shutil, sys, zipfile
 apk, changed = map(pathlib.Path, sys.argv[1:])
+abi = os.environ["CHECK_ABI"]
 with zipfile.ZipFile(apk) as pkg:
     if "res/mipmap-anydpi-v26/ic_launcher.xml" not in pkg.namelist():
         raise SystemExit("Missing Android adaptive launcher icon")
@@ -39,9 +42,9 @@ with zipfile.ZipFile(apk) as pkg:
     libs = set(name for name in pkg.namelist() if name.startswith("lib/"))
     required = ("libexoflow_app.so", "libproot.so", "libproot_loader.so")
     for name in required:
-        if f"lib/arm64-v8a/{name}" not in libs:
+        if f"lib/{abi}/{name}" not in libs:
             raise SystemExit(f"Missing {name}")
-    native = pkg.getinfo("lib/arm64-v8a/libexoflow_app.so")
+    native = pkg.getinfo(f"lib/{abi}/libexoflow_app.so")
     dex = pkg.read("classes.dex")
     for cls in (b'Lorg/exocore/exoflow/MainActivity;', b'Lorg/exocore/exoflow/AgentService;'):
         if cls not in dex:
@@ -56,7 +59,7 @@ with zipfile.ZipFile(apk) as pkg:
         if "link" in entry:
             continue
         if "lib" in entry:
-            file = "lib/arm64-v8a/" + entry['lib']
+            file = f"lib/{abi}/" + entry['lib']
             targets.add(entry['path'])
         else:
             file = "assets/" + entry['asset']
@@ -91,7 +94,7 @@ test_rejection() {
     fi
     grep -Fq "$expected" "$scratch/result"
 }
-test_rejection 'This Ubuntu image requires arm64' scripts/android.sh unsupported
+test_rejection 'Unsupported Android ABI' scripts/android.sh unsupported
 test_rejection 'Original private release keystore required' env -u EXOFLOW_ANDROID_KEYSTORE scripts/android.sh arm64 release
 test_rejection 'Android version code' env EXOFLOW_ANDROID_VERSION_CODE=0 scripts/android.sh arm64 debug
 printf 'Verified package contents and signing. Rejected modified bytes, unknown ABI, missing release key and invalid version code.\n'

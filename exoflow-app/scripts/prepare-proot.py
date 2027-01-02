@@ -6,6 +6,7 @@ Runs on the Linux build machine only. Package scripts are never executed.
 import argparse
 import hashlib
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -49,7 +50,7 @@ LIBS = {
     "lib/libtalloc.so.2.6.0": ("libtalloc.so", "8d3d6cbabc95a10e909c18ca8e084671a923cdfa7257e904e37a19aac0bbf1fa"),
     "lib/libandroid-shmem.so": ("libandroid-shmem.so", "2ec1856bf6430dd5c65e5a6f274dcc1dc6338ab6539fce1154a02ba97c60d646"),
 }
-NOTICE = '''ExoFlow Agent - optional Ubuntu runtime for arm64-v8a
+NOTICE = '''ExoFlow Agent - optional Ubuntu runtime for Android
 PRoot runs in a separate child process. The GUI does not link these components.
 
 PRoot 5.1.107.107 and its loader
@@ -67,7 +68,7 @@ Copyright Sergii Pylypenko and Fredrik Fornwall. BSD-3-Clause.
 https://github.com/termux/libandroid-shmem/archive/refs/tags/v0.7.tar.gz
 See libandroid-shmem.txt for terms and disclaimers.
 
-Compiled ARM64 Android packages by the Termux project.
+Compiled Android packages by the Termux project.
 https://github.com/termux/termux-packages/tree/43ab79fa444ea287132136a589d53047f0e70b3a/packages
 Exocore packaging changes (2026-12-31)
 Android library filenames, executable names, dynamic library paths ($ORIGIN),
@@ -106,17 +107,25 @@ def fetch(path, url, sha, offline):
     return path
 
 
-def prepare_libraries(root, offline):
+PINS = Path(__file__).with_name("proot-abis.json")
+
+
+def prepare_libraries(root, offline, abi):
+    packages, libs = PACKAGES, LIBS
+    if abi != 'arm64-v8a':
+        pins = json.loads(PINS.read_text())[abi]
+        packages = pins["packages"].items()
+        libs = {k: (v[0], pins["libs"][k]) for k, v in LIBS.items()}
     result = {}
-    for pkg, sha in PACKAGES:
+    for pkg, sha in packages:
         path = fetch(root / "pool/main" / pkg, APT + pkg, sha, offline)
         payload = subprocess.check_output(["dpkg-deb", "--fsys-tarfile", path])
         with tarfile.open(fileobj=io.BytesIO(payload), mode="r:") as tar:
             for member in tar:
                 src = member.name.removeprefix("./data/data/com.termux/files/usr/")
-                if src not in LIBS or not member.isfile():
+                if src not in libs or not member.isfile():
                     continue
-                name, expected = LIBS[src]
+                name, expected = libs[src]
                 data = tar.extractfile(member).read()
                 # Same-width ELF string table edits preserve all offsets and
                 # LOAD alignment. Final expected digest pins each exact output.
@@ -126,7 +135,7 @@ def prepare_libraries(root, offline):
                 verify(data, expected, name)
                 result[name] = data
     if set(result) != {name for name, _ in LIBS.values()}:
-        raise SystemExit("Incomplete ARM64 runtime")
+        raise SystemExit("Incomplete Android runtime")
     return result
 
 
@@ -151,6 +160,7 @@ def prepare_sources(root, offline):
             z.writestr(zipfile.ZipInfo(path.relative_to(source).as_posix()), path.read_bytes())
         for name, data in licenses.items():
             z.writestr(zipfile.ZipInfo("license/" + name), data)
+        z.writestr(zipfile.ZipInfo(PINS.name), PINS.read_bytes())
         z.writestr(zipfile.ZipInfo("prepare-proot.py"), Path(__file__).read_bytes())
     write(root / "ExoFlow-proot-sources.zip", out.getvalue())
 
@@ -160,13 +170,14 @@ def main():
     parser.add_argument("--output", type=Path,
                         default=Path.home() / ".cache/exoflow-native/apk-proot")
     parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--abi", default="arm64-v8a", choices=["arm64-v8a","armeabi-v7a","x86_64","x86"])
     args = parser.parse_args()
     root = args.output.absolute()
     root.mkdir(mode=0o700, exist_ok=True, parents=True)
-    binaries = prepare_libraries(root, args.offline)
+    binaries = prepare_libraries(root, args.offline, args.abi)
     prepare_sources(root, args.offline)
     for name, data in binaries.items():
-        target = root / "lib" / name
+        target = root / ("lib" if args.abi == "arm64-v8a" else "lib-" + args.abi) / name
         write(target, data, 0o755)
         print(hashlib.sha256(data).hexdigest(), target)
 

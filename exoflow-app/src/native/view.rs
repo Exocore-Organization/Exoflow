@@ -88,6 +88,8 @@ pub struct View {
     input_height: f32,
     input_focus: bool,
     input_session: String,
+    editing: Option<u64>,
+    shortcuts_open: bool,
     notice: String,
     alerts: alerts::Alerts,
 }
@@ -253,6 +255,10 @@ fn draw(app: &mut Native, ui: &mut Ui) {
     app.view.alerts.observe(app.state, switching);
     if switching {
         app.view.input_session = text(app.state, "session").to_owned();
+        if app.view.editing.take().is_some() {
+            app.view.text.clear();
+        }
+        app.view.shortcuts_open = false;
         app.view.attachments.clear();
         app.view.heights = Default::default();
         app.view.dialog = Default::default();
@@ -325,6 +331,7 @@ fn draw(app: &mut Native, ui: &mut Ui) {
     body.min.y += header;
     let composer_height = (app.view.input_height.max(48.)
         + 24.
+        + if app.view.editing.is_some() { 36. } else { 0. }
         + if app.view.attachments.is_empty() {
             0.
         } else {

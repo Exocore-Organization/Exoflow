@@ -559,7 +559,7 @@ dependencies = [
 
 [[package]]
 name = "exoflow-tui"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "crossterm",
  "exoflow-link",
@@ -589,7 +589,7 @@ dependencies = [
 
 [[package]]
 name = "exoflow-updater"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "aws-lc-rs",
  "hex",

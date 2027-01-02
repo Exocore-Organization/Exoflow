@@ -1,8 +1,21 @@
 # ExoFlow Android with Ubuntu
 
-## Public preview
+## Release packages
 
-Choose `ExoFlow-app-android-arm64-v8a-public-debug.apk` from the GitHub prerelease. Verify its digest against `SHA256SUMS`. This build has no preconfigured private provider. After the local session is connected, use `/models` to add your own. The debug build is intended for testing and does not replace the production application.
+Use the signed `org.exocore.exoflow` APK matching the Android system ABI. Verify the download against SHA256SUMS. Use the same package ID, ABI and certificate for updates.
+
+| Device | APK architecture | Build argument | Ubuntu guest |
+|---|---|---|---|
+| ARM 64-bit | aarch64 | arm64 | arm64 |
+| ARM 32-bit | arm | arm | armhf |
+| Intel 64-bit | x86_64 | x86_64 | amd64 |
+| Intel 32-bit | x86 | x86 | i386 |
+
+Use `scripts/build.sh app android <argument> release` with a matching Linux GNU compiler, Android Rust target and release signing configuration. Each package includes only its own guest and native libraries. The i386 guest is a minimal filesystem assembled from pinned Ubuntu packages with Bash and core utilities. It does not include apt. Test each APK with `exoflow-app/packaging/android/check.sh` and `EXOFLOW_TEST_APK=/absolute/path.apk python3 exoflow-app/tests/guest_apk.py`. Linux user-mode QEMU checks the packaged shell and TUI. Verify Android installation, PRoot, graphics, keyboard and lifecycle separately on the intended device.
+
+On Android, use the arrow button to send. Enter inserts a line break. On narrow screens the chevron beside Send toggles pet and effort shortcuts. Edit replaces the selected turn and regenerates the answer. Later messages are removed from the active branch after saving a checkpoint. Changes already made to files remain on disk.
+
+For desktop packages, use `scripts/build.sh both linux x86` or `scripts/build.sh both linux x86_64` on an amd64 host with the corresponding toolchain and sysroot. Use `scripts/build.sh both windows x86` or `scripts/build.sh both windows x86_64` with MinGW. Package the resulting executables using the command in `packaging/windows/ExoFlow.nsi`.
 
 ## Try the local build
 
@@ -39,7 +52,7 @@ python3 -B exoflow-app/tests/guest_apk.py
 
 ## Runtime design and limits
 
-- [Ubuntu Base ARM64](https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/) and the Ubuntu CA bundle have pinned hashes. The build flattens ELF files into the APK native library directory and records per-file hashes and guest paths. Android installs these files. The app stages data, verifies the manifest, creates links and activates the finished tree. The versioned rootfs is separate from the persistent home. Repair replaces generated Ubuntu data and preserves user files in the home.
+- [Ubuntu Base ARM64, ARMHF and AMD64](https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/) and the Ubuntu CA bundle have pinned hashes. The build flattens ELF files into the APK native library directory and records per-file hashes and guest paths. Android installs these files. The app stages data, verifies the manifest, creates links and activates the finished tree. The versioned rootfs is separate from the persistent home. Repair replaces generated Ubuntu data and preserves user files in the home.
 - PRoot runs the packaged Linux executables in the app sandbox. See [PRoot sources and notices](PROOT_SOURCES.md). The guest uses the active network's numeric DNS addresses and the Ubuntu CA bundle. This is a minimal Ubuntu Base installation. It includes Bash and core tools. It does not guarantee arbitrary downloaded programs, compilers, package-manager operations or Linux daemons will run under Android policy.
 - A foreground service holds a visible notification. If a connected TUI crashes, the supervisor allows two bounded restart attempts without replaying the previous request. Explicit Stop cancels the runtime. There is no boot receiver or hidden service restart. OS process termination can still interrupt the session.
 - The local key stays private and enters the guest through a one-use stdin pipe. The Ubuntu session does not open the external pairing listener. PRoot is a path translation layer, not a separate security boundary. Tool approvals still matter.

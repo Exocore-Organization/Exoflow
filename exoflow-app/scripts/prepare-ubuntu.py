@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn a pinned Ubuntu Base archive and ARM64 TUI into signed-APK inputs."""
+"""Turn a pinned Ubuntu Base archive and matching TUI into signed-APK inputs."""
 import argparse
 import hashlib
 import io
@@ -34,12 +34,37 @@ def fetch(cache, spec, offline):
     return target
 
 
+IMAGES = {
+    "arm64-v8a": BASE,
+    "armeabi-v7a": (BASE[0].replace("arm64", "armhf"), "4fcee4d278f1c5232e085a021a85e4c6cef3853557a88d98ff380b5e5d5841bb"),
+    "x86_64": (BASE[0].replace("arm64", "amd64"), "e77b6f10c2590cef872b33ee9f635a0e3fd1f57fb074c0e52b5c7f56147a0c86"),
+}
+
+
+def archives(cache, args):
+    if args.abi != "x86":
+        with tarfile.open(fetch(cache, IMAGES[args.abi], args.offline), "r:gz") as archive:
+            yield archive
+        return
+    # Noble has i386 packages but no i386 Ubuntu Base tarball. Read package
+    # contents only. Never execute maintainer scripts or extract links here.
+    pins = json.loads(Path(__file__).with_name("ubuntu-i386.json").read_text())
+    for part, digest in pins.values():
+        spec = ("https://archive.ubuntu.com/ubuntu/" + part, digest)
+        pkg = fetch(cache, spec, args.offline)
+        raw = subprocess.check_output(["dpkg-deb", "--fsys-tarfile", pkg])
+        with tarfile.open(fileobj=io.BytesIO(raw)) as archive:
+            yield archive
+
+
 def build(args, dest):
     cache = args.cache / 'proot-qa'
-    base = fetch(cache, BASE, args.offline)
+    elf_class, machine = {"arm64-v8a": (2, 183), "armeabi-v7a": (1, 40),
+                          "x86_64": (2, 62), "x86": (1, 3)}[args.abi]
     deb = fetch(cache, CA, args.offline)
     for part in ['lib', 'license']:
-        shutil.copytree(args.cache / 'apk-proot' / part, dest / part)
+        source = part if part != "lib" or args.abi == "arm64-v8a" else "lib-" + args.abi
+        shutil.copytree(args.cache / 'apk-proot' / source, dest / part)
     assets = dest / 'assets'
     (assets / 'ubuntu/data').mkdir(parents=True)
     dirs, files = set(), {}
@@ -47,8 +72,8 @@ def build(args, dest):
     def add(path, data, name=None):
         entry = {'path': path, 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
         if name or data.startswith(b'\x7fELF'):
-            if not data.startswith(b'\x7fELF\x02\x01') or data[18:20] != b'\xb7\x00':
-                raise ValueError(f'Not AArch64 ELF: {path}')
+            if not data.startswith(b'\x7fELF' + bytes([elf_class, 1])) or data[18:20] != bytes([machine, 0]):
+                raise ValueError(f'Not {args.abi} ELF: {path}')
             entry['lib'] = name or f'libguest_{len(files):05d}.so'
             target = dest / 'lib' / entry['lib']
         else:
@@ -58,11 +83,13 @@ def build(args, dest):
             out.write(data)
         files[path] = entry
 
-    with tarfile.open(base, 'r:gz') as archive:
+    for archive in archives(cache, args):
         for item in archive:
             path = item.name.removeprefix('./')
             if path in ('', '.', 'etc/resolv.conf', 'etc/hosts', 'etc/hostname',
                         'etc/ssl/certs/ca-certificates.crt') or path.startswith(('dev/', 'proc/')):
+                continue
+            if path in dirs and item.isdir() and args.abi == 'x86':
                 continue
             if (path in dirs or path in files or '\\' in path or
                     any(p in ('', '.', '..') for p in path.split('/'))):
@@ -76,6 +103,14 @@ def build(args, dest):
                 add(path, archive.extractfile(item).read())
             else:
                 raise ValueError(f'Unsupported entry {path}')
+    if args.abi == "x86":
+        for link, target in {"bin":"usr/bin", "lib":"usr/lib", "sbin":"usr/sbin",
+                             "usr/bin/sh":"dash", "etc/os-release":"../usr/lib/os-release"}.items():
+            if link not in dirs:
+                files.setdefault(link, {"path":link, "link":target})
+        dirs.update(["tmp", "var/tmp", "run", "etc/ssl/certs", "usr/local/bin"])
+        if 'etc/passwd' not in files:
+            add('etc/passwd', b'root:x:0:0:root:/root:/bin/bash\n')
     add('etc/hosts', b'127.0.0.1 localhost exoflow\n::1 localhost\n')
     add('etc/hostname', b'exoflow\n')
     package = subprocess.check_output(['dpkg-deb', '--fsys-tarfile', deb])
@@ -103,6 +138,7 @@ if __name__ == '__main__':
     parser.add_argument('--tui', type=Path, default=ROOT/'target/arm64-ubuntu/aarch64-unknown-linux-gnu/release/exoflow-tui')
     parser.add_argument('--output', type=Path, default=ROOT/'target/guest')
     parser.add_argument('--offline', action='store_true')
+    parser.add_argument('--abi', choices=[*IMAGES, 'x86'], default='arm64-v8a')
     args = parser.parse_args()
     out = args.output
     out.parent.mkdir(parents=True, exist_ok=True)

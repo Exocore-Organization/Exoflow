@@ -1,0 +1,41 @@
+{
+  "armeabi-v7a": {
+    "packages": {
+      "liba/libandroid-shmem/libandroid-shmem_0.7_arm.deb": "5832fd11dca9be2a288dd8fbc2b2799b289c812c7a8764f1f8234c425aa64ce5",
+      "libt/libtalloc/libtalloc_2.6.0_arm.deb": "4d158f3035a909f68ee3fe52533101b9437d3ee780382c54f5e4128ee66e96dc",
+      "p/proot/proot_5.1.107.107_arm.deb": "0945bd8bdcfec020078a6ab9bf807f6fe17e5218c8e9ba8cdd548d833cdcd5d8"
+    },
+    "libs": {
+      "lib/libandroid-shmem.so": "20977a9e817759447cb99d8016aca1941118ab45714aae1c4b5b846cb868ecee",
+      "lib/libtalloc.so.2.6.0": "eb8e35f0158978bb0b87804ba919e8e4d7b4eaf5a04563f4be9265bbb7b8cdfc",
+      "bin/proot": "bb35fcbea47e7d6c1db6ea9e74f91428020393cd83bf495bb02c22d4c5547f34",
+      "libexec/proot/loader": "31fa5a79d1902c7e663c23b4bca172282c04074193f504fdfe2428a8d11a1533"
+    }
+  },
+  "x86_64": {
+    "packages": {
+      "liba/libandroid-shmem/libandroid-shmem_0.7_x86_64.deb": "ffa9e4c87467b158b148d0ff92dda796aa038276c2075af3269cdcdb06f25797",
+      "libt/libtalloc/libtalloc_2.6.0_x86_64.deb": "55769ac31bb6ff4ac4ef3df9e12d4d78a48ac788047d3b45581bdcf577c93fff",
+      "p/proot/proot_5.1.107.107_x86_64.deb": "0a50677953d87827cd24dc7c049496dc5fdd823656096cac74630b2a7ca32f93"
+    },
+    "libs": {
+      "lib/libandroid-shmem.so": "a979e6e8fbf9786c9e2eb2d4cecf95ad99ff0c00cf2817f7f91137944b12108e",
+      "lib/libtalloc.so.2.6.0": "a3df54c9018edfc981c228197005e27a1e7138b96e6a69c44aa3d42c4803ad2c",
+      "bin/proot": "abf437ec28b3bb8ba9d6f20100ee4cf8e776e2d2067d32c7ff2265d765f9a1a4",
+      "libexec/proot/loader": "2f92d6a01a93fb96021711d8b5ba478fabc781d78ca96fedf978d30b572cf3ef"
+    }
+  },
+  "x86": {
+    "packages": {
+      "liba/libandroid-shmem/libandroid-shmem_0.7_i686.deb": "e9ccecee1aeed7dd70ac93bf44a6ba1bf6d4cb9559aabeb086acdc89accb4ba4",
+      "libt/libtalloc/libtalloc_2.6.0_i686.deb": "2846e31f70e646c58bb9f089522c2675e1f4117afe3114c07f21b27d945285f1",
+      "p/proot/proot_5.1.107.107_i686.deb": "c13aa5126b208ec847c10eb9b7a3d5f14f4462ea0f7fa866845582409ac9a761"
+    },
+    "libs": {
+      "lib/libandroid-shmem.so": "9431003d847a1e5a9039a56ce46cc672b3b1ff4b10dccb7d08c99a63744c1e9e",
+      "lib/libtalloc.so.2.6.0": "3b097ee5a70f3545a176bfce07020a5d6dd748b677143c4ff5416395aa6220d2",
+      "bin/proot": "8d74dd547fff253a76e0f0300f23b32c00f681fa1408ef2a869f4c8e1722a23a",
+      "libexec/proot/loader": "2ace7492fb5fa023f503bf43f5e0e99178470bb8bf5b5acb8868738be88f3578"
+    }
+  }
+}
